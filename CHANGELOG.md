@@ -1,5 +1,14 @@
 # Changelog
 
+## Atmosphere ALPHA v1.0.0
+- Established the v1.0.0 development baseline on Minecraft 1.21.1 / NeoForge 21.1.219 / Java 21.
+- Added the first procedural cloud-rendering pass with deterministic cloud patches.
+- Cloud coverage responds to the current simulated weather and humidity.
+- Cloud patches drift according to the simulated wind vector.
+- Added a camera-centred render area to bound cloud geometry.
+- Retained persistent pressure systems, humidity, thermal anomalies, wind/front diagnostics, networking and the split HUD.
+- Documented remaining alpha limitations; custom precipitation and true volumetric clouds are not claimed as complete.
+
 ## Atmosphere ALPHA v0.4.0
 - Added evolving persistent pressure-system state with humidity and thermal anomalies.
 - Added local pressure, humidity, wind and front diagnostics.

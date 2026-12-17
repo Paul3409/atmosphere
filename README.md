@@ -1,19 +1,20 @@
 # Atmosphere
+**Atmosphere ALPHA v1.0.0** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.219 and Java 21. Single-player only.
 
-**Atmosphere ALPHA v0.4.0** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.x and Java 21. Single-player only.
+## Included in v1.0.0-alpha
+- Persistent world-level pressure systems, humidity fields and thermal anomalies.
+- Local pressure, humidity, wind and first-pass front diagnostics.
+- Server-authoritative weather snapshots over the NeoForge 1.21.1 custom payload API.
+- Compact two-panel HUD with live atmospheric values and a preliminary temperature outlook.
+- First procedural cloud-rendering pass: deterministic cloud patches, humidity/weather-dependent coverage, wind-driven drift and a bounded camera-centred render area.
+- Vanilla cloud rendering is disabled while Atmosphere's cloud layer is active.
 
-## Implemented in v0.4.0-alpha
-- Persistent pressure systems with gradual lifecycle changes, saved with the world and advanced independently of loaded chunks.
-- Eight seeded high/low pressure systems with pressure, humidity and thermal anomaly fields.
-- Local pressure sampling in hPa, humidity fields, thermal anomalies and pressure-gradient wind.
-- Approximate northern-hemisphere geostrophic wind direction and speed.
-- First-pass warm/cold front classification from pressure-gradient and thermal contrast.
-- Server-authoritative weather snapshots synchronized through the NeoForge 1.21.1 custom payload API.
-- Split compact HUD with temperature, feels-like temperature, pressure, humidity, wind and front status.
-- Vanilla rain, thunder and weather cycle remain disabled; vanilla cloud rendering remains forced OFF.
-
-## Limitations
-The meteorological model is procedural and simplified, not a validated forecast model. Fronts are locally diagnosed, not yet tracked as complete moving front geometry. Weather labels describe atmospheric conditions; custom 3D clouds and custom precipitation are not implemented. The temperature outlook is still a climate projection, not a pressure-based forecast.
+## Known alpha limitations
+- The cloud renderer is an early flat-layer prototype, not volumetric 3D clouds. Cloud taxonomy (Cirrus, Cumulus, Stratus, Nimbostratus, Cumulonimbus), multi-layer cloud physics and advanced lighting remain future work.
+- Custom rain, snow, hail, lightning and precipitation particles are not yet implemented. Vanilla precipitation remains disabled.
+- Forecast temperatures are climate projections, not a fully evolving forecast model.
+- The weather model is procedural and simplified, not a validated meteorological forecast model.
+- Radar, main menu, complete settings UI, snow accumulation, and remaining planned systems are not yet implemented.
 
 ## Build
 - JDK 21 required.
