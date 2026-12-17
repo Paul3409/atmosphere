@@ -4,7 +4,7 @@ plugins {
 }
 group = 'de.paul3409.atmosphere'
 version = mod_version
-base { archivesName = "Atmosphere-${minecraft_version}" }
+base { archivesName = "Atmosphere-${minecraft_version}-${mod_version}" }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 neoForge {
     version = neo_form_version
