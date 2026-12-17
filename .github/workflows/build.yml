@@ -22,3 +22,16 @@ jobs:
           gradle-version: '8.10.2'
       - name: Build mod
         run: gradle build --no-daemon
+      - name: Assemble versioned project folder
+        run: |
+          mkdir -p package/Atmosphere_v0.4.0/build/libs
+          cp -R src gradle tools package/Atmosphere_v0.4.0/
+          cp settings.gradle build.gradle gradle.properties gradlew.bat setup.bat build.bat run_client.bat clean.bat README.md CHANGELOG.md .gitignore package/Atmosphere_v0.4.0/
+          cp build/libs/*.jar package/Atmosphere_v0.4.0/build/libs/
+      - name: Upload versioned ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atmosphere_v0.4.0
+          path: package/Atmosphere_v0.4.0/
+          if-no-files-found: error
+          retention-days: 30
