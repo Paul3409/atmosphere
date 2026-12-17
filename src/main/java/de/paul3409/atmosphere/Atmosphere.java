@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 @Mod(Atmosphere.MOD_ID)
 public final class Atmosphere {
  public static final String MOD_ID="atmosphere";
- public static final String MOD_VERSION="1.0.0-alpha";
+ public static final String MOD_VERSION="1.1.0-alpha";
  public static final Logger LOGGER=LoggerFactory.getLogger("Atmosphere");
- public Atmosphere(){LOGGER.info("Atmosphere {} starting. Weather core, HUD and cloud rendering are enabled.",MOD_VERSION);AtmosphereRuntime.initialize();}
+ public Atmosphere(){LOGGER.info("Atmosphere {} starting. Weather simulation, world-anchored cloud field and improved cloud rendering are enabled.",MOD_VERSION);AtmosphereRuntime.initialize();}
 }

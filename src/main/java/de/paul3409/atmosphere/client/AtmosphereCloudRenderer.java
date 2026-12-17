@@ -15,6 +15,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,13 +23,34 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Procedural world-anchored cloud field.
+ *
+ * The AFTER_SKY stage uses the world model-view matrix already installed by
+ * GameRenderer (inverse camera rotation). The event PoseStack is camera-relative
+ * only: subtracting the camera position converts absolute world coordinates
+ * to view-relative coordinates. Camera rotation must not be applied a second time.
+ */
 @EventBusSubscriber(modid = Atmosphere.MOD_ID, value = Dist.CLIENT)
 public final class AtmosphereCloudRenderer {
-    private static final int RENDER_RADIUS = 6;
-    private static final double CELL_SIZE = 112.0;
-    private static final double CLOUD_BASE_Y = 172.0;
-    private static final int LATITUDE_SEGMENTS = 5;
-    private static final int LONGITUDE_SEGMENTS = 9;
+    private static final int RENDER_RADIUS = 4;
+    private static final double CELL_SIZE = 176.0;
+    private static final double CLOUD_RANGE = CELL_SIZE * (RENDER_RADIUS + 1.65);
+    private static final double WIND_BLOCKS_PER_TICK_PER_MPS = 0.008;
+    private static final int LATITUDE_SEGMENTS = 8;
+    private static final int LONGITUDE_SEGMENTS = 12;
+    private static final Map<CellKey, CloudCell> CLOUD_CELLS = new HashMap<>();
+
+    private static ClientLevel activeLevel;
+    private static long lastSimulationTick = Long.MIN_VALUE;
+    private static double fieldWindX;
+    private static double fieldWindZ;
 
     private AtmosphereCloudRenderer() {}
 
@@ -38,27 +60,26 @@ public final class AtmosphereCloudRenderer {
 
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
-        if (level == null || minecraft.player == null) return;
+        if (level == null || minecraft.player == null) {
+            clearField();
+            return;
+        }
 
         AtmosphereWeatherPayload weather = AtmosphereClientWeather.get();
-        if (weather == null || weather.cloudCover() < 0.035) return;
+        if (weather == null) return;
+
+        double cover = clamp(weather.cloudCover(), 0.0, 1.0);
+        if (cover < 0.055) return;
 
         Camera camera = event.getCamera();
-        Vector3f cameraPosition = camera.getPosition().toVector3f();
+        Vec3 cameraPosition = camera.getPosition();
+        updateCloudField(level, cameraPosition, weather);
 
-        /*
-         * Stable world anchoring:
-         * - Cell coordinates depend only on absolute X/Z world coordinates.
-         * - World time and the player's sampled wind are deliberately NOT used
-         *   to offset the cloud field. That old global advection moved every
-         *   cloud by ~45 blocks between the supplied test screenshots.
-         * - Camera position only selects the nearby cells to render.
-         * - Vertex coordinates are transformed by the standard world view
-         *   (inverse camera rotation) and camera translation.
-         */
-        long centerCellX = (long) Math.floor(cameraPosition.x / CELL_SIZE);
-        long centerCellZ = (long) Math.floor(cameraPosition.z / CELL_SIZE);
+        List<VisibleCloud> visibleClouds = collectVisibleClouds(cameraPosition, cover, level.dimension().location().hashCode());
+        if (visibleClouds.isEmpty()) return;
 
+        double partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        SunLight sun = calculateSunLight(level.getSunAngle((float) partialTick));
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
@@ -67,27 +88,8 @@ public final class AtmosphereCloudRenderer {
         poseStack.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
         Matrix4f pose = poseStack.last().pose();
 
-        double cover = clamp(weather.cloudCover(), 0.0, 1.0);
-        for (int gx = -RENDER_RADIUS; gx <= RENDER_RADIUS; gx++) {
-            for (int gz = -RENDER_RADIUS; gz <= RENDER_RADIUS; gz++) {
-                long cellX = centerCellX + gx;
-                long cellZ = centerCellZ + gz;
-                long seed = hashCell(cellX, cellZ);
-                double occupancy = unit(mix(seed + 1L));
-                double fade = smoothstep(occupancy - 0.10, occupancy + 0.12, cover);
-                if (fade < 0.025) continue;
-
-                // These are absolute, fixed world coordinates.
-                double worldX = (cellX + 0.5) * CELL_SIZE;
-                double worldZ = (cellZ + 0.5) * CELL_SIZE;
-                double offsetX = (unit(mix(seed + 2L)) - 0.5) * 28.0;
-                double offsetZ = (unit(mix(seed + 3L)) - 0.5) * 28.0;
-                double width = 58.0 + unit(mix(seed + 4L)) * 58.0;
-                double depth = 46.0 + unit(mix(seed + 5L)) * 48.0;
-
-                renderCloudCluster(buffer, pose, worldX + offsetX, CLOUD_BASE_Y,
-                        worldZ + offsetZ, width, depth, seed, weather, (float) fade);
-            }
+        for (VisibleCloud visible : visibleClouds) {
+            renderCloudCluster(buffer, pose, visible.cell(), weather, visible.opacity(), sun);
         }
 
         MeshData mesh = buffer.build();
@@ -96,109 +98,361 @@ public final class AtmosphereCloudRenderer {
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
+        RenderSystem.depthMask(true);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferUploader.drawWithShader(mesh);
         RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
         RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
     }
 
-    private static void renderCloudCluster(BufferBuilder buffer, Matrix4f pose,
-                                           double x, double y, double z,
-                                           double width, double depth, long seed,
-                                           AtmosphereWeatherPayload weather, float fade) {
-        String type = weather.cloudType();
-        float cover = (float) clamp(weather.cloudCover(), 0.0, 1.0);
-        float rain = (float) clamp(weather.precipitationPotential(), 0.0, 1.0);
-
-        float topR = 0.86F - rain * 0.10F;
-        float topG = 0.89F - rain * 0.12F;
-        float topB = 0.94F - rain * 0.14F;
-        float bottomR = 0.53F - rain * 0.16F;
-        float bottomG = 0.59F - rain * 0.17F;
-        float bottomB = 0.68F - rain * 0.17F;
-        float alpha = (0.62F + cover * 0.24F) * fade;
-
-        if ("Cirrus".equals(type)) {
-            puff(buffer, pose, x, y + 58.0, z, width * 1.25, 5.5, depth * 0.36,
-                    topR, topG, topB, alpha * 0.43F);
-            puff(buffer, pose, x - 24.0, y + 63.0, z + 16.0, width * 0.64, 4.0, depth * 0.24,
-                    topR, topG, topB, alpha * 0.32F);
-            return;
+    /**
+     * Wind advection is integrated into cloud objects, not derived from the
+     * camera position. Turning or moving the camera therefore cannot move an
+     * existing cloud. Wind changes are smoothed to avoid regional sample jumps.
+     */
+    private static void updateCloudField(ClientLevel level, Vec3 camera, AtmosphereWeatherPayload weather) {
+        if (activeLevel != level) {
+            clearField();
+            activeLevel = level;
+            lastSimulationTick = level.getGameTime();
+            fieldWindX = weather.windX();
+            fieldWindZ = weather.windZ();
         }
 
-        if ("Stratus".equals(type) || "Nimbostratus".equals(type)) {
-            boolean nimbus = "Nimbostratus".equals(type);
-            float layerAlpha = nimbus ? alpha * 0.82F : alpha * 0.56F;
-            double layerY = y + (unit(mix(seed + 8L)) - 0.5) * 8.0;
-            puff(buffer, pose, x, layerY, z, width * 1.28, nimbus ? 18.0 : 8.0,
-                    depth * 1.20, topR, topG, topB, layerAlpha);
-            puff(buffer, pose, x + width * 0.28, layerY - 5.0, z - depth * 0.12,
-                    width * 0.70, 7.0, depth * 0.78,
-                    bottomR, bottomG, bottomB, layerAlpha * 0.55F);
-            return;
+        long currentTick = level.getGameTime();
+        long elapsed = currentTick - lastSimulationTick;
+        if (elapsed > 0L) {
+            long stepTicks = Math.min(elapsed, 200L);
+            double fieldBlend = 1.0 - Math.exp(-stepTicks / 260.0);
+            fieldWindX += (weather.windX() - fieldWindX) * fieldBlend;
+            fieldWindZ += (weather.windZ() - fieldWindZ) * fieldBlend;
+
+            double cellBlend = 1.0 - Math.exp(-stepTicks / 520.0);
+            for (CloudCell cell : CLOUD_CELLS.values()) {
+                cell.windX += (fieldWindX - cell.windX) * cellBlend;
+                cell.windZ += (fieldWindZ - cell.windZ) * cellBlend;
+                cell.x += cell.windX * WIND_BLOCKS_PER_TICK_PER_MPS * stepTicks;
+                cell.z += cell.windZ * WIND_BLOCKS_PER_TICK_PER_MPS * stepTicks;
+            }
+            lastSimulationTick = currentTick;
         }
 
-        boolean tower = "Cumulonimbus".equals(type);
-        int puffs = tower ? 6 : 5;
-        for (int i = 0; i < puffs; i++) {
-            long puffSeed = mix(seed + 20L + i);
-            double angle = unit(mix(puffSeed + 1L)) * Math.PI * 2.0;
-            double spread = i == 0 ? 0.0 : 0.20 + unit(mix(puffSeed + 2L)) * 0.38;
-            double puffX = x + Math.cos(angle) * width * spread;
-            double puffZ = z + Math.sin(angle) * depth * spread;
-            double puffY = y + 4.0 + unit(mix(puffSeed + 3L)) * (tower ? 34.0 : 15.0);
-            double radiusX = width * (0.30 + unit(mix(puffSeed + 4L)) * 0.18);
-            double radiusZ = depth * (0.30 + unit(mix(puffSeed + 5L)) * 0.18);
-            double radiusY = tower ? 22.0 + unit(mix(puffSeed + 6L)) * 27.0
-                    : 14.0 + unit(mix(puffSeed + 6L)) * 12.0;
-            puff(buffer, pose, puffX, puffY, puffZ, radiusX, radiusY, radiusZ,
-                    topR, topG, topB, alpha * (i == 0 ? 0.88F : 0.72F));
+        long centerX = (long) Math.floor(camera.x / CELL_SIZE);
+        long centerZ = (long) Math.floor(camera.z / CELL_SIZE);
+        int dimensionSalt = level.dimension().location().hashCode();
+
+        for (int dx = -RENDER_RADIUS - 1; dx <= RENDER_RADIUS + 1; dx++) {
+            for (int dz = -RENDER_RADIUS - 1; dz <= RENDER_RADIUS + 1; dz++) {
+                long gridX = centerX + dx;
+                long gridZ = centerZ + dz;
+                CellKey key = new CellKey(gridX, gridZ);
+                CLOUD_CELLS.computeIfAbsent(key, ignored -> createCell(gridX, gridZ, dimensionSalt));
+            }
         }
 
-        puff(buffer, pose, x, y - 5.0, z, width * 0.66, 7.0, depth * 0.62,
-                bottomR, bottomG, bottomB, alpha * 0.44F);
+        double keepDistanceSquared = CLOUD_RANGE * CLOUD_RANGE * 1.7;
+        Iterator<Map.Entry<CellKey, CloudCell>> iterator = CLOUD_CELLS.entrySet().iterator();
+        while (iterator.hasNext()) {
+            CloudCell cell = iterator.next().getValue();
+            double dx = cell.x - camera.x;
+            double dz = cell.z - camera.z;
+            if (dx * dx + dz * dz > keepDistanceSquared) iterator.remove();
+        }
     }
 
-    private static void puff(BufferBuilder buffer, Matrix4f pose,
-                             double cx, double cy, double cz,
-                             double rx, double ry, double rz,
-                             float r, float g, float b, float alpha) {
+    private static CloudCell createCell(long gridX, long gridZ, int dimensionSalt) {
+        long seed = hashCell(gridX, gridZ, dimensionSalt);
+        double offsetX = (unit(mix(seed + 11L)) - 0.5) * 62.0;
+        double offsetZ = (unit(mix(seed + 23L)) - 0.5) * 62.0;
+        double x = (gridX + 0.5) * CELL_SIZE + offsetX;
+        double z = (gridZ + 0.5) * CELL_SIZE + offsetZ;
+        double scale = 0.78 + unit(mix(seed + 37L)) * 0.54;
+        double heading = unit(mix(seed + 41L)) * Math.PI * 2.0;
+        return new CloudCell(seed, x, z, scale, heading, fieldWindX, fieldWindZ);
+    }
+
+    private static List<VisibleCloud> collectVisibleClouds(Vec3 camera, double cover, int dimensionSalt) {
+        List<VisibleCloud> visible = new ArrayList<>();
+        double rangeSquared = CLOUD_RANGE * CLOUD_RANGE;
+        for (CloudCell cell : CLOUD_CELLS.values()) {
+            double dx = cell.x - camera.x;
+            double dz = cell.z - camera.z;
+            double distanceSquared = dx * dx + dz * dz;
+            if (distanceSquared > rangeSquared) continue;
+
+            double occupancy = unit(mix(cell.seed + 53L));
+            double opacity = smoothstep(occupancy - 0.16, occupancy + 0.18, cover);
+            if (opacity < 0.025) continue;
+
+            visible.add(new VisibleCloud(cell, (float) opacity));
+        }
+        return visible;
+    }
+
+    private static void renderCloudCluster(BufferBuilder buffer, Matrix4f pose,
+                                           CloudCell cell, AtmosphereWeatherPayload weather,
+                                           float opacity, SunLight sun) {
+        String type = chooseLocalCloudType(weather.cloudType(), cell.seed);
+        double baseY = cloudBase(type) + (unit(mix(cell.seed + 61L)) - 0.5) * 18.0;
+        double scale = cell.scale;
+        double width = (68.0 + unit(mix(cell.seed + 67L)) * 44.0) * scale;
+        double depth = (54.0 + unit(mix(cell.seed + 71L)) * 38.0) * scale;
+        float precipitation = (float) clamp(weather.precipitationPotential(), 0.0, 1.0);
+        CloudPalette palette = palette(precipitation, sun.daylight());
+        double windHeading = Math.atan2(cell.windZ, cell.windX);
+        double heading = windHeading * 0.72 + cell.heading * 0.28;
+        double x = cell.x;
+        double z = cell.z;
+        long seed = cell.seed;
+
+        switch (type) {
+            case "Cirrus" -> renderCirrus(buffer, pose, x, baseY + 92.0, z,
+                    width, depth, seed, palette, opacity, heading, sun);
+            case "Stratus" -> renderStratus(buffer, pose, x, baseY - 12.0, z,
+                    width, depth, seed, palette, opacity, heading, sun, false);
+            case "Nimbostratus" -> renderStratus(buffer, pose, x, baseY - 5.0, z,
+                    width * 1.22, depth * 1.18, seed, palette, opacity, heading, sun, true);
+            case "Cumulonimbus" -> renderCumulonimbus(buffer, pose, x, baseY, z,
+                    width, depth, seed, palette, opacity, heading, sun);
+            case "Stratocumulus" -> renderStratocumulus(buffer, pose, x, baseY, z,
+                    width, depth, seed, palette, opacity, heading, sun);
+            default -> renderCumulus(buffer, pose, x, baseY, z,
+                    width, depth, seed, palette, opacity, heading, sun);
+        }
+    }
+
+    private static String chooseLocalCloudType(String modelType, long seed) {
+        double variation = unit(mix(seed + 79L));
+        if ("Cumulus".equals(modelType) && variation < 0.22) return "Stratocumulus";
+        if ("Stratocumulus".equals(modelType) && variation < 0.18) return "Cumulus";
+        if ("Nimbostratus".equals(modelType) && variation < 0.16) return "Stratus";
+        if ("Keine".equals(modelType)) return variation < 0.5 ? "Cirrus" : "Cumulus";
+        return modelType;
+    }
+
+    private static double cloudBase(String type) {
+        return switch (type) {
+            case "Cirrus" -> 238.0;
+            case "Stratus" -> 142.0;
+            case "Nimbostratus" -> 148.0;
+            case "Cumulonimbus" -> 154.0;
+            case "Stratocumulus" -> 158.0;
+            default -> 166.0;
+        };
+    }
+
+    private static void renderCumulus(BufferBuilder buffer, Matrix4f pose,
+                                      double x, double y, double z, double width, double depth,
+                                      long seed, CloudPalette palette, float opacity,
+                                      double heading, SunLight sun) {
+        ellipsoid(buffer, pose, x, y + 5.0, z, width * 0.48, 17.0, depth * 0.48,
+                seed + 101L, palette, opacity * 0.94F, heading, sun, 0.035);
+        for (int i = 0; i < 5; i++) {
+            long puffSeed = seed + 120L + i * 13L;
+            double angle = unit(mix(puffSeed)) * Math.PI * 2.0;
+            double spread = 0.20 + unit(mix(puffSeed + 1L)) * 0.31;
+            double cx = x + Math.cos(angle) * width * spread;
+            double cz = z + Math.sin(angle) * depth * spread;
+            double cy = y + 12.0 + unit(mix(puffSeed + 2L)) * 16.0;
+            double rx = width * (0.25 + unit(mix(puffSeed + 3L)) * 0.13);
+            double rz = depth * (0.25 + unit(mix(puffSeed + 4L)) * 0.13);
+            double ry = 13.0 + unit(mix(puffSeed + 5L)) * 12.0;
+            ellipsoid(buffer, pose, cx, cy, cz, rx, ry, rz, puffSeed,
+                    palette, opacity * 0.94F, heading, sun, 0.075);
+        }
+        ellipsoid(buffer, pose, x, y - 4.0, z, width * 0.57, 7.0, depth * 0.53,
+                seed + 191L, palette, opacity * 0.78F, heading, sun, 0.025);
+    }
+
+    private static void renderStratocumulus(BufferBuilder buffer, Matrix4f pose,
+                                            double x, double y, double z, double width, double depth,
+                                            long seed, CloudPalette palette, float opacity,
+                                            double heading, SunLight sun) {
+        for (int i = 0; i < 4; i++) {
+            long puffSeed = seed + 211L + i * 17L;
+            double angle = i * Math.PI * 0.5 + unit(mix(puffSeed)) * 0.45;
+            double spread = 0.30 + unit(mix(puffSeed + 1L)) * 0.16;
+            double cx = x + Math.cos(angle) * width * spread;
+            double cz = z + Math.sin(angle) * depth * spread;
+            double cy = y + unit(mix(puffSeed + 2L)) * 7.0;
+            ellipsoid(buffer, pose, cx, cy, cz, width * 0.48, 13.0, depth * 0.43,
+                    puffSeed, palette, opacity * 0.87F, heading, sun, 0.045);
+        }
+    }
+
+    private static void renderStratus(BufferBuilder buffer, Matrix4f pose,
+                                      double x, double y, double z, double width, double depth,
+                                      long seed, CloudPalette palette, float opacity,
+                                      double heading, SunLight sun, boolean nimbus) {
+        int lobes = nimbus ? 5 : 4;
+        for (int i = 0; i < lobes; i++) {
+            long puffSeed = seed + 301L + i * 19L;
+            double angle = i * Math.PI * 2.0 / lobes;
+            double spread = nimbus ? 0.23 : 0.27;
+            double cx = x + Math.cos(angle) * width * spread;
+            double cz = z + Math.sin(angle) * depth * spread;
+            ellipsoid(buffer, pose, cx, y + unit(mix(puffSeed)) * 3.0, cz,
+                    width * (nimbus ? 0.47 : 0.51), nimbus ? 15.0 : 9.0,
+                    depth * (nimbus ? 0.47 : 0.51), puffSeed, palette,
+                    opacity * (nimbus ? 0.88F : 0.68F), heading, sun, 0.025);
+        }
+        ellipsoid(buffer, pose, x, y - 4.5, z, width * 0.88, nimbus ? 7.0 : 4.5,
+                depth * 0.83, seed + 389L, palette, opacity * 0.80F, heading, sun, 0.02);
+    }
+
+    private static void renderCirrus(BufferBuilder buffer, Matrix4f pose,
+                                    double x, double y, double z, double width, double depth,
+                                    long seed, CloudPalette palette, float opacity,
+                                    double heading, SunLight sun) {
+        for (int i = 0; i < 4; i++) {
+            long puffSeed = seed + 401L + i * 23L;
+            double lateral = (unit(mix(puffSeed)) - 0.5) * depth * 0.62;
+            double along = (unit(mix(puffSeed + 1L)) - 0.5) * width * 0.54;
+            double cx = x + Math.cos(heading) * along - Math.sin(heading) * lateral;
+            double cz = z + Math.sin(heading) * along + Math.cos(heading) * lateral;
+            ellipsoid(buffer, pose, cx, y + (unit(mix(puffSeed + 2L)) - 0.5) * 8.0, cz,
+                    width * (0.44 + unit(mix(puffSeed + 3L)) * 0.20),
+                    3.5 + unit(mix(puffSeed + 4L)) * 2.4,
+                    depth * (0.12 + unit(mix(puffSeed + 5L)) * 0.08),
+                    puffSeed, palette, opacity * 0.42F, heading, sun, 0.11);
+        }
+    }
+
+    private static void renderCumulonimbus(BufferBuilder buffer, Matrix4f pose,
+                                           double x, double y, double z, double width, double depth,
+                                           long seed, CloudPalette palette, float opacity,
+                                           double heading, SunLight sun) {
+        ellipsoid(buffer, pose, x, y + 4.0, z, width * 0.55, 22.0, depth * 0.55,
+                seed + 501L, palette, opacity * 0.98F, heading, sun, 0.045);
+        for (int i = 0; i < 5; i++) {
+            long puffSeed = seed + 520L + i * 17L;
+            double angle = i * Math.PI * 2.0 / 5.0 + unit(mix(puffSeed)) * 0.28;
+            double spread = 0.18 + unit(mix(puffSeed + 1L)) * 0.20;
+            double cx = x + Math.cos(angle) * width * spread;
+            double cz = z + Math.sin(angle) * depth * spread;
+            double cy = y + 23.0 + unit(mix(puffSeed + 2L)) * 42.0;
+            ellipsoid(buffer, pose, cx, cy, cz, width * 0.29, 29.0, depth * 0.29,
+                    puffSeed, palette, opacity * 0.94F, heading, sun, 0.065);
+        }
+        // Wind-sheared anvil top: a broad, flatter cap at the upper cloud level.
+        ellipsoid(buffer, pose, x + Math.cos(heading) * width * 0.18, y + 66.0,
+                z + Math.sin(heading) * depth * 0.18, width * 1.12, 12.0, depth * 0.72,
+                seed + 599L, palette, opacity * 0.91F, heading, sun, 0.035);
+        ellipsoid(buffer, pose, x, y - 8.0, z, width * 0.66, 10.0, depth * 0.63,
+                seed + 601L, palette, opacity * 0.88F, heading, sun, 0.025);
+    }
+
+    /**
+     * Smooth, slightly irregular ellipsoid. The radial harmonics produce a
+     * natural broken contour while normals are evaluated analytically.
+     */
+    private static void ellipsoid(BufferBuilder buffer, Matrix4f pose,
+                                  double cx, double cy, double cz,
+                                  double rx, double ry, double rz, long seed,
+                                  CloudPalette palette, float alpha, double heading,
+                                  SunLight sun, double roughness) {
+        double phase = unit(mix(seed + 7L)) * Math.PI * 2.0;
+        double sinHeading = Math.sin(heading);
+        double cosHeading = Math.cos(heading);
+
         for (int lat = 0; lat < LATITUDE_SEGMENTS; lat++) {
             double lat0 = -Math.PI * 0.5 + Math.PI * lat / LATITUDE_SEGMENTS;
             double lat1 = -Math.PI * 0.5 + Math.PI * (lat + 1) / LATITUDE_SEGMENTS;
             for (int lon = 0; lon < LONGITUDE_SEGMENTS; lon++) {
                 double lon0 = Math.PI * 2.0 * lon / LONGITUDE_SEGMENTS;
                 double lon1 = Math.PI * 2.0 * (lon + 1) / LONGITUDE_SEGMENTS;
-                vertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat0, lon0, r, g, b, alpha);
-                vertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat1, lon0, r, g, b, alpha);
-                vertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat1, lon1, r, g, b, alpha);
-                vertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat0, lon1, r, g, b, alpha);
+                addVertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat0, lon0, phase,
+                        sinHeading, cosHeading, roughness, palette, alpha, sun);
+                addVertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat1, lon0, phase,
+                        sinHeading, cosHeading, roughness, palette, alpha, sun);
+                addVertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat1, lon1, phase,
+                        sinHeading, cosHeading, roughness, palette, alpha, sun);
+                addVertex(buffer, pose, cx, cy, cz, rx, ry, rz, lat0, lon1, phase,
+                        sinHeading, cosHeading, roughness, palette, alpha, sun);
             }
         }
     }
 
-    private static void vertex(BufferBuilder buffer, Matrix4f pose,
-                              double cx, double cy, double cz, double rx, double ry, double rz,
-                              double latitude, double longitude,
-                              float red, float green, float blue, float alpha) {
+    private static void addVertex(BufferBuilder buffer, Matrix4f pose,
+                                  double cx, double cy, double cz,
+                                  double rx, double ry, double rz,
+                                  double latitude, double longitude, double phase,
+                                  double sinHeading, double cosHeading, double roughness,
+                                  CloudPalette palette, float alpha, SunLight sun) {
         double ring = Math.cos(latitude);
-        double x = cx + rx * ring * Math.cos(longitude);
-        double y = cy + ry * Math.sin(latitude);
-        double z = cz + rz * ring * Math.sin(longitude);
+        double nx = ring * Math.cos(longitude);
+        double ny = Math.sin(latitude);
+        double nz = ring * Math.sin(longitude);
 
-        float verticalLight = (float) (0.76 + 0.24 * Math.max(0.0, Math.sin(latitude)));
-        float light = verticalLight * (latitude < -0.18 ? 0.78F : 1.0F);
-        buffer.addVertex(pose, (float) x, (float) y, (float) z)
-                .setColor(red * light, green * light, blue * light, alpha);
+        double warp = 1.0
+                + roughness * Math.sin(3.0 * longitude + phase) * Math.cos(2.0 * latitude)
+                + roughness * 0.52 * Math.cos(5.0 * longitude - phase * 1.7 + latitude * 2.4)
+                + roughness * 0.24 * Math.sin(longitude * 7.0 + latitude * 5.0 + phase);
+
+        double localX = rx * nx * warp;
+        double localZ = rz * nz * warp;
+        double worldX = cx + localX * cosHeading - localZ * sinHeading;
+        double worldZ = cz + localX * sinHeading + localZ * cosHeading;
+        double worldY = cy + ry * ny * warp;
+
+        // Ellipsoid normal, transformed by the same horizontal heading.
+        double normalX = nx / Math.max(1.0, rx);
+        double normalY = ny / Math.max(1.0, ry);
+        double normalZ = nz / Math.max(1.0, rz);
+        double rotatedNormalX = normalX * cosHeading - normalZ * sinHeading;
+        double rotatedNormalZ = normalX * sinHeading + normalZ * cosHeading;
+        double normalLength = Math.sqrt(rotatedNormalX * rotatedNormalX
+                + normalY * normalY + rotatedNormalZ * rotatedNormalZ);
+        rotatedNormalX /= normalLength;
+        normalY /= normalLength;
+        rotatedNormalZ /= normalLength;
+
+        double diffuse = Math.max(0.0, rotatedNormalX * sun.x()
+                + normalY * sun.y() + rotatedNormalZ * sun.z());
+        double underside = smoothstep(-0.02, -0.82, normalY);
+        double shade = 0.34 + sun.ambient() + diffuse * sun.diffuse();
+        shade *= 1.0 - 0.30 * underside;
+        shade = clamp(shade, 0.18, 1.22);
+
+        float red = (float) clamp(palette.red() * shade, 0.0, 1.0);
+        float green = (float) clamp(palette.green() * shade, 0.0, 1.0);
+        float blue = (float) clamp(palette.blue() * shade, 0.0, 1.0);
+        buffer.addVertex(pose, (float) worldX, (float) worldY, (float) worldZ)
+                .setColor(red, green, blue, alpha);
     }
 
-    private static long hashCell(long x, long z) {
-        return mix(x * 0x4F9939F508L ^ Long.rotateLeft(z * 0x1EF1565BD5L, 23));
+    private static SunLight calculateSunLight(float sunAngle) {
+        double angle = sunAngle;
+        double elevation = Math.sin(angle);
+        double daylight = smoothstep(-0.16, 0.32, elevation);
+        double sx = Math.cos(angle) * 0.72;
+        double sy = Math.max(0.08, elevation);
+        double sz = Math.sin(angle) * 0.48;
+        double length = Math.sqrt(sx * sx + sy * sy + sz * sz);
+        sx /= length;
+        sy /= length;
+        sz /= length;
+        double ambient = 0.12 + daylight * 0.23;
+        double diffuse = 0.24 + daylight * 0.52;
+        return new SunLight(sx, sy, sz, ambient, diffuse, daylight);
+    }
+
+    private static CloudPalette palette(float precipitation, double daylight) {
+        double storm = clamp(precipitation, 0.0, 1.0);
+        double nightBlue = (1.0 - daylight) * 0.10;
+        double red = 0.96 - storm * 0.24 - nightBlue * 0.18;
+        double green = 0.975 - storm * 0.25 - nightBlue * 0.10;
+        double blue = 1.0 - storm * 0.22;
+        return new CloudPalette(red, green, blue);
+    }
+
+    private static long hashCell(long x, long z, int dimensionSalt) {
+        long value = x * 0x4F9939F508L ^ Long.rotateLeft(z * 0x1EF1565BD5L, 23);
+        return mix(value ^ (long) dimensionSalt * 0x9E3779B97F4A7C15L);
     }
 
     private static long mix(long value) {
@@ -218,5 +472,40 @@ public final class AtmosphereCloudRenderer {
 
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    private static void clearField() {
+        CLOUD_CELLS.clear();
+        activeLevel = null;
+        lastSimulationTick = Long.MIN_VALUE;
+        fieldWindX = 0.0;
+        fieldWindZ = 0.0;
+    }
+
+    private record CellKey(long x, long z) {}
+    private record VisibleCloud(CloudCell cell, float opacity) {}
+    private record CloudPalette(double red, double green, double blue) {}
+    private record SunLight(double x, double y, double z, double ambient,
+                            double diffuse, double daylight) {}
+
+    private static final class CloudCell {
+        private final long seed;
+        private final double scale;
+        private final double heading;
+        private double x;
+        private double z;
+        private double windX;
+        private double windZ;
+
+        private CloudCell(long seed, double x, double z, double scale, double heading,
+                          double windX, double windZ) {
+            this.seed = seed;
+            this.x = x;
+            this.z = z;
+            this.scale = scale;
+            this.heading = heading;
+            this.windX = windX;
+            this.windZ = windZ;
+        }
     }
 }

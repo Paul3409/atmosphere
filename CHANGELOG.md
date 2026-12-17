@@ -1,13 +1,23 @@
 # Changelog
 
+## Atmosphere ALPHA v1.1.0
+- Combined the camera/world-coordinate correction with the next cloud-rendering improvement pass.
+- Cloud-cell positions are stable absolute world coordinates; camera position only selects nearby objects to render.
+- Added a local cloud-cell cache with per-cell position and smoothed wind velocity, integrated on world simulation ticks rather than derived from camera motion.
+- Removed camera/time-based global cloud offsets that made the entire field appear to drift as a unit.
+- Increased cloud mesh tessellation and added deterministic multi-frequency contour irregularity.
+- Added separate cloud shapes and altitude bands for Cirrus, Cumulus, Stratus, Stratocumulus, Nimbostratus and Cumulonimbus.
+- Added wind-oriented cloud elongation, multi-layer clusters, cumulonimbus towers and anvil tops.
+- Added analytical sun-angle lighting with diffuse highlights, ambient fill and darker undersides.
+- Enabled depth testing for the sky-stage cloud geometry so subsequently rendered terrain can occlude distant clouds.
+
 ## Atmosphere ALPHA v1.0.0
 - Connected cloud amount to humidity, dew-point saturation, pressure level, falling pressure, fronts and convective potential.
 - Added local pressure tendency to the persistent atmospheric simulation and network snapshot.
 - Added pressure-aware weather and cloud-type classification.
 - Replaced flat cloud quads with rounded multi-puff 3D cloud clusters and shaded undersides.
 - Added shape variations for Cirrus, Cumulus, Stratus, Nimbostratus and Cumulonimbus approximations.
-- Anchored cloud cells to deterministic absolute world-grid coordinates; camera movement no longer shifts or regenerates their world positions.
-- Cloud advection is driven by the simulated wind field and world time.
+- Anchored cloud cells to deterministic absolute world-grid coordinates.
 - Corrected the AFTER_SKY camera-relative render transform for NeoForge 1.21.1.
 
 ## Atmosphere ALPHA v0.4.0
