@@ -1,7 +1,6 @@
 package de.paul3409.atmosphere.network;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -10,15 +9,22 @@ public record AtmosphereWeatherPayload(double pressure,double humidity,double wi
         double airTemperature,double feelsLike,double frontStrength,String front,String weather) implements CustomPacketPayload {
     public static final Type<AtmosphereWeatherPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath("atmosphere","weather_state"));
+
+    // Manual codec: NeoForge/Minecraft 1.21.1 composite codecs support at most six fields.
     public static final StreamCodec<RegistryFriendlyByteBuf,AtmosphereWeatherPayload> STREAM_CODEC =
-            StreamCodec.composite(ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::pressure,
-                    ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::humidity,
-                    ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::windX,
-                    ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::windZ,
-                    ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::airTemperature,
-                    ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::feelsLike,
-                    ByteBufCodecs.DOUBLE,AtmosphereWeatherPayload::frontStrength,
-                    ByteBufCodecs.STRING_UTF8,AtmosphereWeatherPayload::front,
-                    ByteBufCodecs.STRING_UTF8,AtmosphereWeatherPayload::weather,AtmosphereWeatherPayload::new);
+            StreamCodec.of((buf,value)->{
+                buf.writeDouble(value.pressure());
+                buf.writeDouble(value.humidity());
+                buf.writeDouble(value.windX());
+                buf.writeDouble(value.windZ());
+                buf.writeDouble(value.airTemperature());
+                buf.writeDouble(value.feelsLike());
+                buf.writeDouble(value.frontStrength());
+                buf.writeUtf(value.front(),64);
+                buf.writeUtf(value.weather(),64);
+            },buf->new AtmosphereWeatherPayload(
+                    buf.readDouble(),buf.readDouble(),buf.readDouble(),buf.readDouble(),
+                    buf.readDouble(),buf.readDouble(),buf.readDouble(),buf.readUtf(64),buf.readUtf(64)));
+
     @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
 }
