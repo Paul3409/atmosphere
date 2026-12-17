@@ -1,34 +1,37 @@
 package de.paul3409.atmosphere.core;
 
 import de.paul3409.atmosphere.Atmosphere;
+import de.paul3409.atmosphere.network.AtmosphereWeatherPayload;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Server-side lifecycle hooks for persistence and vanilla-weather isolation. */
-@EventBusSubscriber(modid = Atmosphere.MOD_ID)
+@EventBusSubscriber(modid=Atmosphere.MOD_ID)
 public final class AtmosphereWeatherEvents {
-    private AtmosphereWeatherEvents() {
+    private static final int SYNC_INTERVAL=40;
+    private AtmosphereWeatherEvents(){}
+    @SubscribeEvent public static void onServerTick(ServerTickEvent.Post event) {
+        ServerLevel overworld=event.getServer().overworld();
+        GameRules.BooleanValue cycle=overworld.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE);
+        if(cycle.get())cycle.set(false,event.getServer());
+        AtmosphereWorldData data=AtmosphereWorldData.get(overworld);
+        data.tick();
+        if(data.getSimulationTicks()%SYNC_INTERVAL==0L)
+            for(ServerPlayer player:event.getServer().getPlayerList().getPlayers())sendSample(player,data);
     }
-
-    @SubscribeEvent
-    public static void onLevelTick(LevelTickEvent.Pre event) {
-        if (event.getLevel() instanceof ServerLevel level) {
-            level.setWeatherParameters(1_000_000, 0, false, false);
-        }
+    @SubscribeEvent public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if(event.getEntity() instanceof ServerPlayer player)sendSample(player,AtmosphereWorldData.get(player.serverLevel()));
     }
-
-    @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
-        ServerLevel overworld = event.getServer().overworld();
-        GameRules.BooleanValue weatherCycle =
-                overworld.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE);
-        if (weatherCycle.get()) {
-            weatherCycle.set(false, event.getServer());
-        }
-        AtmosphereWorldData.get(overworld).tick();
+    private static void sendSample(ServerPlayer player,AtmosphereWorldData data) {
+        var pos=player.blockPosition();
+        double base=AtmosphereClimate.temperatureCelsius(player.level(),pos,player.level().getDayTime(),data.getSeasonLengthDays());
+        AtmosphereWorldData.Snapshot s=data.sample(pos.getX(),pos.getZ(),base);
+        PacketDistributor.sendToPlayer(player,new AtmosphereWeatherPayload(s.pressureHpa(),s.humidity(),s.windX(),s.windZ(),
+                s.airTemperature(),s.feelsLike(),s.frontStrength(),s.front(),s.weather()));
     }
 }

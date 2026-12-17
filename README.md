@@ -1,40 +1,26 @@
 # Atmosphere
 
-**Atmosphere ALPHA v0.3.0** targets Minecraft Java Edition 1.21.1 with NeoForge and Java 21. The mod is single-player and is designed to own its weather simulation.
+**Atmosphere ALPHA v0.4.0** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.x and Java 21. Single-player only.
 
-## Implemented in v0.3.0-alpha
+## Implemented in v0.4.0-alpha
+- Persistent pressure systems with gradual lifecycle changes, saved with the world and advanced independently of loaded chunks.
+- Eight seeded high/low pressure systems with pressure, humidity and thermal anomaly fields.
+- Local pressure sampling in hPa, humidity fields, thermal anomalies and pressure-gradient wind.
+- Approximate northern-hemisphere geostrophic wind direction and speed.
+- First-pass warm/cold front classification from pressure-gradient and thermal contrast.
+- Server-authoritative weather snapshots synchronized through the NeoForge 1.21.1 custom payload API.
+- Split compact HUD with temperature, feels-like temperature, pressure, humidity, wind and front status.
+- Vanilla rain, thunder and weather cycle remain disabled; vanilla cloud rendering remains forced OFF.
 
-- Compact split HUD: current conditions in the upper-left, forecast in the upper-right.
-- HUD is scaled down and remains toggleable with the rebindable H key.
-- Vanilla weather cycle, precipitation, and thunder are disabled.
-- Vanilla cloud rendering is forced OFF in the client graphics options while Atmosphere is active.
-- Persistent world-level simulation clock and weather state.
-- Six persistent, moving pressure systems (alternating high and low pressure) initialized from the world seed.
-- Pressure field sampling in hPa and a first-pass wind vector derived from local pressure gradients.
-- Pressure systems advance independently of loaded chunks and are saved with the world.
+## Limitations
+The meteorological model is procedural and simplified, not a validated forecast model. Fronts are locally diagnosed, not yet tracked as complete moving front geometry. Weather labels describe atmospheric conditions; custom 3D clouds and custom precipitation are not implemented. The temperature outlook is still a climate projection, not a pressure-based forecast.
 
-## Current limitations
-
-This is the first pressure/wind foundation, not a finished global meteorological model. Pressure systems currently use simplified Gaussian pressure fields and steady drift. There are not yet custom clouds, fronts, humidity, custom precipitation, lightning, radar, or a forecast derived from pressure systems. The HUD forecast remains a preliminary clear-sky temperature projection. Feels-like temperature remains equal to air temperature until humidity and wind chill are connected.
-
-## Requirements
-
-- Windows 10/11 for the included batch scripts
-- 64-bit JDK 21
-- Internet access for the first Gradle/NeoForge dependency download
-
-## Build and run
-
-1. Download and extract the project ZIP.
-2. Run setup.bat if you want to verify Java and Gradle setup.
-3. Run build.bat to compile the mod.
-4. Copy the resulting JAR from build/libs/ into your NeoForge mods folder, replacing the older Atmosphere JAR.
-5. Launch Minecraft 1.21.1 with NeoForge.
+## Build
+- JDK 21 required.
+- Run build.bat.
+- Copy the JAR from build/libs/ into the NeoForge 1.21.1 mods folder.
 
 ## Version scheme
-
-- Vx.x.1: small updates and bug fixes
-- Vx.1.x: regular updates
+- Vx.x.1: small fixes
+- Vx.1.x: normal updates
 - V1.x.x: major updates
-
-Development release: **ALPHA v0.3.0**.

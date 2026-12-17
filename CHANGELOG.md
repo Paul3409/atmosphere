@@ -1,5 +1,12 @@
 # Changelog
 
+## Atmosphere ALPHA v0.4.0
+- Added evolving persistent pressure-system state with humidity and thermal anomalies.
+- Added local pressure, humidity, wind and front diagnostics.
+- Added server-authoritative weather snapshot networking using NeoForge 1.21.1 custom payload registration.
+- Extended split HUD with pressure, humidity, wind, and front status.
+- Kept vanilla weather and vanilla clouds disabled.
+
 ## Atmosphere ALPHA v0.3.0
 - Reworked the HUD into two compact panels: live conditions top-left and preliminary outlook top-right.
 - Reduced HUD scale and panel dimensions.
@@ -9,17 +16,6 @@
 - Pressure systems move in world coordinates, independent of loaded chunks, and persist with the world.
 
 ## Atmosphere ALPHA v0.2.0
-- Added persistent world-wide Atmosphere data stored with the Overworld.
-- Added a saved simulation clock that pauses while the world is closed.
-- Added first-pass biome, altitude, daily-cycle, and seasonal temperature calculations.
-- Added a top-left HUD with time, season, weather status, and temperature.
-- Added the rebindable H key to toggle the HUD.
-- Disabled the vanilla weather cycle and held vanilla precipitation/thunder off in every dimension.
-- Updated build and client-launch scripts to bootstrap the Gradle Wrapper automatically.
-- Added German and English key-mapping translations.
-
-## Atmosphere ALPHA v0.1.0
-- Created the initial NeoForge 1.21.1 project structure.
-- Added Java 21 and Gradle ModDevGradle configuration.
-- Added Windows CMD scripts for setup checks, building, launching the dev client, and cleaning.
-- Added initial mod metadata and documentation.
+- Added persistent world-level simulation data and a first-pass seasonal temperature model.
+- Added a top-left HUD with a rebindable H toggle.
+- Disabled vanilla precipitation and thunder.
