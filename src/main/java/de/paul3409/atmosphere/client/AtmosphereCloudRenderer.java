@@ -210,7 +210,7 @@ public final class AtmosphereCloudRenderer {
         long seed = cell.seed;
 
         switch (type) {
-            case "Cirrus" -> renderCirrus(buffer, pose, x, baseY + 92.0, z,
+            case "Cirrus" -> renderCirrus(buffer, pose, x, baseY, z,
                     width, depth, seed, palette, opacity, heading, sun);
             case "Stratus" -> renderStratus(buffer, pose, x, baseY - 12.0, z,
                     width, depth, seed, palette, opacity, heading, sun, false);
