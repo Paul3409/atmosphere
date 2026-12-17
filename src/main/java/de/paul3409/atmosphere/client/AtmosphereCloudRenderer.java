@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import de.paul3409.atmosphere.Atmosphere;
@@ -23,10 +24,11 @@ import org.joml.Vector3f;
 
 @EventBusSubscriber(modid = Atmosphere.MOD_ID, value = Dist.CLIENT)
 public final class AtmosphereCloudRenderer {
-    private static final int CLOUD_RADIUS = 5;
-    private static final double CELL_SIZE = 92.0;
-    private static final double CLOUD_HEIGHT = 112.0;
-
+    private static final int RENDER_RADIUS = 6;
+    private static final double CELL_SIZE = 112.0;
+    private static final double CLOUD_BASE_Y = 172.0;
+    private static final int LATITUDE_SEGMENTS = 5;
+    private static final int LONGITUDE_SEGMENTS = 9;
     private AtmosphereCloudRenderer() {}
 
     @SubscribeEvent
@@ -36,45 +38,47 @@ public final class AtmosphereCloudRenderer {
         ClientLevel level = minecraft.level;
         if (level == null || minecraft.player == null) return;
         AtmosphereWeatherPayload weather = AtmosphereClientWeather.get();
-        double coverage = coverage(weather);
-        if (coverage < 0.035) return;
+        if (weather == null || weather.cloudCover() < 0.035) return;
 
         Camera camera = event.getCamera();
         Vector3f cameraPosition = camera.getPosition().toVector3f();
         double time = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        double windX = weather == null ? 0.0 : weather.windX();
-        double windZ = weather == null ? 0.0 : weather.windZ();
-        double driftX = time * windX * 0.018;
-        double driftZ = time * windZ * 0.018;
-        double baseX = Math.floor((cameraPosition.x + driftX) / CELL_SIZE);
-        double baseZ = Math.floor((cameraPosition.z + driftZ) / CELL_SIZE);
-        double cloudY = Math.max(cameraPosition.y + 42.0, CLOUD_HEIGHT);
+        double driftX = weather.windX() * time * 0.025;
+        double driftZ = weather.windZ() * time * 0.025;
 
+        // The lattice uses absolute world cells. Camera motion changes only the view, never cell positions.
+        long centerCellX = (long) Math.floor((cameraPosition.x + driftX) / CELL_SIZE);
+        long centerCellZ = (long) Math.floor((cameraPosition.z + driftZ) / CELL_SIZE);
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        Matrix4f pose = event.getPoseStack().last().pose();
-        for (int gx = -CLOUD_RADIUS; gx <= CLOUD_RADIUS; gx++) {
-            for (int gz = -CLOUD_RADIUS; gz <= CLOUD_RADIUS; gz++) {
-                long seed = hash((long) baseX + gx, (long) baseZ + gz);
-                double noise = unit(seed);
-                if (noise < 1.0 - coverage) continue;
-                double localX = ((baseX + gx) * CELL_SIZE) - driftX;
-                double localZ = ((baseZ + gz) * CELL_SIZE) - driftZ;
-                double width = 48.0 + unit(seed * 31L + 7L) * 58.0;
-                double depth = 42.0 + unit(seed * 17L + 13L) * 54.0;
-                double offsetX = (unit(seed + 19L) - 0.5) * 34.0;
-                double offsetZ = (unit(seed + 29L) - 0.5) * 34.0;
-                float alpha = (float) Math.min(0.78, (0.18 + noise * 0.36) * coverage);
-                int shade = weather != null && weather.humidity() > 82.0 ? 184 : 232;
-                float red = shade / 255.0F, green = (shade - 2) / 255.0F, blue = (shade - 7) / 255.0F;
-                quad(buffer, pose, localX + offsetX, cloudY, localZ + offsetZ, width, depth, red, green, blue, alpha);
-                if (coverage > 0.58 && noise > 0.76) {
-                    quad(buffer, pose, localX + offsetX - 18.0, cloudY - 3.5, localZ + offsetZ + 9.0,
-                            width * 0.56, depth * 0.62, red * 0.88F, green * 0.88F, blue * 0.90F, alpha * 0.72F);
-                }
+
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
+        poseStack.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
+        Matrix4f pose = poseStack.last().pose();
+
+        double cover = clamp(weather.cloudCover(),0.0,1.0);
+        for (int gx=-RENDER_RADIUS; gx<=RENDER_RADIUS; gx++) {
+            for (int gz=-RENDER_RADIUS; gz<=RENDER_RADIUS; gz++) {
+                long cellX=centerCellX+gx, cellZ=centerCellZ+gz;
+                long seed=hashCell(cellX,cellZ);
+                double occupancy=unit(mix(seed+1L));
+                double fade=smoothstep(occupancy-0.10,occupancy+0.12,cover);
+                if (fade<0.025) continue;
+
+                double worldX=(cellX+0.5)*CELL_SIZE-driftX;
+                double worldZ=(cellZ+0.5)*CELL_SIZE-driftZ;
+                double offsetX=(unit(mix(seed+2L))-0.5)*28.0;
+                double offsetZ=(unit(mix(seed+3L))-0.5)*28.0;
+                double width=58.0+unit(mix(seed+4L))*58.0;
+                double depth=46.0+unit(mix(seed+5L))*48.0;
+                renderCloudCluster(buffer,pose,worldX+offsetX,CLOUD_BASE_Y,worldZ+offsetZ,
+                        width,depth,seed,weather,(float)fade);
             }
         }
-        MeshData mesh = buffer.build();
-        if (mesh == null) return;
+
+        MeshData mesh=buffer.build();
+        poseStack.popPose();
+        if (mesh==null) return;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
@@ -88,32 +92,92 @@ public final class AtmosphereCloudRenderer {
         RenderSystem.disableBlend();
     }
 
-    private static void quad(BufferBuilder buffer, Matrix4f pose, double x, double y, double z,
-                             double width, double depth, float r, float g, float b, float a) {
-        float x0 = (float) (x - width * 0.5), x1 = (float) (x + width * 0.5);
-        float z0 = (float) (z - depth * 0.5), z1 = (float) (z + depth * 0.5), yf = (float) y;
-        buffer.addVertex(pose, x0, yf, z0).setColor(r, g, b, a);
-        buffer.addVertex(pose, x0, yf, z1).setColor(r, g, b, a);
-        buffer.addVertex(pose, x1, yf, z1).setColor(r, g, b, a);
-        buffer.addVertex(pose, x1, yf, z0).setColor(r, g, b, a);
+    private static void renderCloudCluster(BufferBuilder buffer, Matrix4f pose, double x,double y,double z,
+                                           double width,double depth,long seed,
+                                           AtmosphereWeatherPayload weather,float fade) {
+        String type=weather.cloudType();
+        float cover=(float)clamp(weather.cloudCover(),0.0,1.0);
+        float rain=(float)clamp(weather.precipitationPotential(),0.0,1.0);
+        float topR=0.86F-rain*0.10F, topG=0.89F-rain*0.12F, topB=0.94F-rain*0.14F;
+        float bottomR=0.53F-rain*0.16F, bottomG=0.59F-rain*0.17F, bottomB=0.68F-rain*0.17F;
+        float alpha=(0.62F+cover*0.24F)*fade;
+
+        if ("Cirrus".equals(type)) {
+            puff(buffer,pose,x,y+58.0,z,width*1.25,5.5,depth*0.36,topR,topG,topB,alpha*0.43F);
+            puff(buffer,pose,x-24.0,y+63.0,z+16.0,width*0.64,4.0,depth*0.24,topR,topG,topB,alpha*0.32F);
+            return;
+        }
+        if ("Stratus".equals(type) || "Nimbostratus".equals(type)) {
+            boolean nimbus="Nimbostratus".equals(type);
+            float layerAlpha=nimbus?alpha*0.82F:alpha*0.56F;
+            double layerY=y+(unit(mix(seed+8L))-0.5)*8.0;
+            puff(buffer,pose,x,layerY,z,width*1.28,nimbus?18.0:8.0,depth*1.20,
+                    topR,topG,topB,layerAlpha);
+            puff(buffer,pose,x+width*0.28,layerY-5.0,z-depth*0.12,width*0.70,7.0,depth*0.78,
+                    bottomR,bottomG,bottomB,layerAlpha*0.55F);
+            return;
+        }
+
+        boolean tower="Cumulonimbus".equals(type);
+        int puffs=tower?6:5;
+        for(int i=0;i<puffs;i++){
+            long puffSeed=mix(seed+20L+i);
+            double angle=unit(mix(puffSeed+1L))*Math.PI*2.0;
+            double spread=i==0?0.0:0.20+unit(mix(puffSeed+2L))*0.38;
+            double puffX=x+Math.cos(angle)*width*spread;
+            double puffZ=z+Math.sin(angle)*depth*spread;
+            double puffY=y+4.0+unit(mix(puffSeed+3L))*(tower?34.0:15.0);
+            double radiusX=width*(0.30+unit(mix(puffSeed+4L))*0.18);
+            double radiusZ=depth*(0.30+unit(mix(puffSeed+5L))*0.18);
+            double radiusY=tower?22.0+unit(mix(puffSeed+6L))*27.0:14.0+unit(mix(puffSeed+6L))*12.0;
+            puff(buffer,pose,puffX,puffY,puffZ,radiusX,radiusY,radiusZ,
+                    topR,topG,topB,alpha*(i==0?0.88F:0.72F));
+        }
+        puff(buffer,pose,x,y-5.0,z,width*0.66,7.0,depth*0.62,
+                bottomR,bottomG,bottomB,alpha*0.44F);
     }
 
-    private static double coverage(AtmosphereWeatherPayload weather) {
-        if (weather == null) return 0.34;
-        String label = weather.weather();
-        if (label.contains("Niederschlag")) return 0.96;
-        if (label.contains("Stark bewölkt")) return 0.86;
-        if (label.contains("Wolkig")) return 0.58;
-        if (label.contains("Heiter")) return 0.16;
-        return Math.max(0.12, Math.min(1.0, weather.humidity() / 100.0));
+    private static void puff(BufferBuilder buffer,Matrix4f pose,double cx,double cy,double cz,
+                             double rx,double ry,double rz,float r,float g,float b,float alpha){
+        for(int lat=0;lat<LATITUDE_SEGMENTS;lat++){
+            double lat0=-Math.PI*0.5+Math.PI*lat/LATITUDE_SEGMENTS;
+            double lat1=-Math.PI*0.5+Math.PI*(lat+1)/LATITUDE_SEGMENTS;
+            for(int lon=0;lon<LONGITUDE_SEGMENTS;lon++){
+                double lon0=Math.PI*2.0*lon/LONGITUDE_SEGMENTS;
+                double lon1=Math.PI*2.0*(lon+1)/LONGITUDE_SEGMENTS;
+                vertex(buffer,pose,cx,cy,cz,rx,ry,rz,lat0,lon0,r,g,b,alpha);
+                vertex(buffer,pose,cx,cy,cz,rx,ry,rz,lat1,lon0,r,g,b,alpha);
+                vertex(buffer,pose,cx,cy,cz,rx,ry,rz,lat1,lon1,r,g,b,alpha);
+                vertex(buffer,pose,cx,cy,cz,rx,ry,rz,lat0,lon1,r,g,b,alpha);
+            }
+        }
     }
 
-    private static long hash(long x, long z) {
-        long value = x * 0x4F9939F508L + z * 0x1EF1565BD5L;
-        value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
-        value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
-        return value ^ (value >>> 31);
+    private static void vertex(BufferBuilder buffer,Matrix4f pose,double cx,double cy,double cz,
+                               double rx,double ry,double rz,double latitude,double longitude,
+                               float red,float green,float blue,float alpha){
+        double ring=Math.cos(latitude);
+        double x=cx+rx*ring*Math.cos(longitude);
+        double y=cy+ry*Math.sin(latitude);
+        double z=cz+rz*ring*Math.sin(longitude);
+        float verticalLight=(float)(0.76+0.24*Math.max(0.0,Math.sin(latitude)));
+        float light=verticalLight*(latitude < -0.18 ? 0.78F : 1.0F);
+        buffer.addVertex(pose,(float)x,(float)y,(float)z)
+                .setColor(red*light,green*light,blue*light,alpha);
     }
 
-    private static double unit(long value) { return (value >>> 11) * 0x1.0p-53; }
+    private static long hashCell(long x,long z){
+        return mix(x*0x4F9939F508L ^ Long.rotateLeft(z*0x1EF1565BD5L,23));
+    }
+    private static long mix(long value){
+        value=(value^(value>>>30))*0xBF58476D1CE4E5B9L;
+        value=(value^(value>>>27))*0x94D049BB133111EBL;
+        return value^(value>>>31);
+    }
+    private static double unit(long value){return (value>>>11)*0x1.0p-53;}
+    private static double smoothstep(double edge0,double edge1,double value){
+        double t=clamp((value-edge0)/(edge1-edge0),0.0,1.0);
+        return t*t*(3.0-2.0*t);
+    }
+    private static double clamp(double value,double min,double max){return Math.max(min,Math.min(max,value));}
 }

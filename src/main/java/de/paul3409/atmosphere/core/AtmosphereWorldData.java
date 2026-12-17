@@ -79,74 +79,171 @@ public final class AtmosphereWorldData extends SavedData {
             thermalWeighted += system.thermalAnomaly * weight;
             weightTotal += weight;
         }
-        double humidity = weightTotal < 0.01 ? 48.0 :
-                clamp(48.0 + (humidityWeighted / weightTotal - 48.0) * Math.min(1.0, weightTotal), 8.0, 100.0);
-        double thermal = weightTotal < 0.01 ? 0.0 : thermalWeighted / weightTotal * Math.min(1.0, weightTotal);
+
+        double humidity = weightTotal < 0.01 ? 48.0
+                : clamp(48.0 + (humidityWeighted / weightTotal - 48.0) * Math.min(1.0, weightTotal), 8.0, 100.0);
+        double thermal = weightTotal < 0.01 ? 0.0
+                : thermalWeighted / weightTotal * Math.min(1.0, weightTotal);
+        pressure = clamp(pressure, 950.0, 1050.0);
+
+        double pressureTendency = pressureTendencyAt(x, z);
         WindVector wind = windAt(x, z);
-        double frontStrength = clamp(pressureGradientMagnitude(x, z) * 1_620.0 + Math.abs(thermal) * 2.2, 0.0, 100.0);
+        double frontStrength = clamp(pressureGradientMagnitude(x, z) * 1620.0 + Math.abs(thermal) * 2.2, 0.0, 100.0);
         String front = frontStrength > 42.0 ? (thermal < -1.0 ? "Kaltfront" : "Warmfront") : "Keine Front";
-        String weather = humidity > 84.0 && pressure < 1004.0 ? "Niederschlag möglich" :
-                humidity > 72.0 && pressure < 1010.0 ? "Stark bewölkt" :
-                humidity > 58.0 ? "Wolkig" : "Heiter";
-        double air = baseTemperature + thermal;
-        double feels = air - Math.min(8.0, wind.speed() * 0.22) + Math.max(0.0, humidity - 70.0) * 0.025;
-        return new Snapshot(clamp(pressure,950.0,1050.0),humidity,wind.x,wind.z,frontStrength,front,weather,air,feels);
+
+        double airTemperature = baseTemperature + thermal;
+        double feelsLike = airTemperature - Math.min(8.0, wind.speed() * 0.22)
+                + Math.max(0.0, humidity - 70.0) * 0.025;
+
+        // Moisture/saturation and lifting mechanisms jointly control cloud formation.
+        // Pressure is a contributor, never a hard-coded cloud/no-cloud switch.
+        double dewPoint = dewPointCelsius(airTemperature, humidity);
+        double dewPointDepression = Math.max(0.0, airTemperature - dewPoint);
+        double saturation = 1.0 - smoothstep(3.0, 14.0, dewPointDepression);
+        double moisture = smoothstep(42.0, 94.0, humidity);
+        double lowPressureLift = 1.0 - smoothstep(985.0, 1025.0, pressure);
+        double fallingPressureLift = smoothstep(0.15, 3.5, -pressureTendency);
+        double frontalLift = clamp(frontStrength / 100.0, 0.0, 1.0);
+        double convectiveLift = smoothstep(14.0, 29.0, airTemperature)
+                * smoothstep(62.0, 94.0, humidity)
+                * (0.45 + 0.55 * clamp((thermal + 5.0) / 18.0, 0.0, 1.0));
+        double drySubsidence = smoothstep(1017.0, 1035.0, pressure)
+                * (1.0 - saturation) * (1.0 - moisture);
+
+        double cloudCover = clamp(0.025 + moisture * 0.37 + saturation * 0.29
+                + lowPressureLift * 0.13 + fallingPressureLift * 0.11
+                + frontalLift * 0.13 + convectiveLift * 0.12 - drySubsidence * 0.16, 0.02, 0.99);
+        double ascent = clamp(lowPressureLift * 0.28 + fallingPressureLift * 0.27
+                + frontalLift * 0.30 + convectiveLift * 0.25, 0.0, 1.0);
+        double precipitationPotential = clamp(cloudCover * smoothstep(70.0, 96.0, humidity)
+                * smoothstep(0.32, 0.78, ascent + frontalLift * 0.18)
+                * (0.62 + saturation * 0.38), 0.0, 1.0);
+
+        String cloudType = classifyCloud(cloudCover, humidity, pressure, frontalLift,
+                convectiveLift, precipitationPotential, pressureTendency, saturation);
+        String weather = precipitationPotential > 0.56 ? "Niederschlag möglich"
+                : cloudCover > 0.78 ? "Stark bewölkt"
+                : cloudCover > 0.46 ? "Wolkig"
+                : cloudCover > 0.22 ? "Leicht bewölkt" : "Heiter";
+
+        return new Snapshot(pressure, humidity, wind.x, wind.z, pressureTendency, cloudCover,
+                precipitationPotential, airTemperature, feelsLike, frontStrength, front, weather, cloudType);
     }
 
-    private double pressureGradientMagnitude(double x,double z) {
-        double d=128.0;
-        double gx=(pressureAt(x+d,z)-pressureAt(x-d,z))/(2.0*d);
-        double gz=(pressureAt(x,z+d)-pressureAt(x,z-d))/(2.0*d);
-        return Math.sqrt(gx*gx+gz*gz);
+    private static String classifyCloud(double cover, double humidity, double pressure, double frontalLift,
+                                        double convectiveLift, double precipitation, double pressureTendency,
+                                        double saturation) {
+        if (cover < 0.16) return pressureTendency < -1.4 && humidity > 58.0 ? "Cirrus" : "Keine";
+        if (convectiveLift > 0.58 && precipitation > 0.48) return "Cumulonimbus";
+        if (convectiveLift > 0.20 && cover > 0.28) return "Cumulus";
+        if (precipitation > 0.50 && frontalLift > 0.34) return "Nimbostratus";
+        if (saturation > 0.70 && pressure > 1015.0 && convectiveLift < 0.18) return "Stratus";
+        if (pressureTendency < -2.0 && humidity > 55.0 && cover > 0.22) return "Cirrus";
+        return "Stratocumulus";
     }
-    private double pressureAt(double x,double z) {
-        double value=1013.25;
-        for(PressureSystem s:systems) {
-            double dx=x-s.x,dz=z-s.z;
-            value+=(s.pressure-1013.25)*Math.exp(-(dx*dx+dz*dz)/(2.0*s.radius*s.radius));
+
+    private double pressureTendencyAt(double x, double z) {
+        double tendency = 0.0;
+        for (PressureSystem system : systems) {
+            double dx = x - system.x, dz = z - system.z;
+            double radiusSquared = system.radius * system.radius;
+            double weight = Math.exp(-(dx * dx + dz * dz) / (2.0 * radiusSquared));
+            double advection = (system.pressure - 1013.25)
+                    * (dx * system.driftX + dz * system.driftZ) / radiusSquared * 1000.0;
+            tendency += (system.pressureTendency + advection) * weight;
         }
-        return clamp(value,950.0,1050.0);
+        return clamp(tendency, -12.0, 12.0);
     }
-    private WindVector windAt(double x,double z) {
-        double d=128.0;
-        double gx=(pressureAt(x+d,z)-pressureAt(x-d,z))/(2.0*d);
-        double gz=(pressureAt(x,z+d)-pressureAt(x,z-d))/(2.0*d);
-        double east=-gz*4800.0-gx*1200.0, south=gx*4800.0-gz*1200.0;
-        double length=Math.sqrt(east*east+south*south);
-        if(length>1.0){east/=length;south/=length;}
-        double speed=Math.min(32.0,Math.sqrt(Math.abs(gx)+Math.abs(gz))*105.0);
-        return new WindVector(east*speed,south*speed);
-    }
-    private static double clamp(double v,double min,double max){return Math.max(min,Math.min(max,v));}
-    public long getSimulationTicks(){return simulationTicks;}
-    public int getSeasonLengthDays(){return seasonLengthDays;}
 
-    public record Snapshot(double pressureHpa,double humidity,double windX,double windZ,double frontStrength,
-                           String front,String weather,double airTemperature,double feelsLike) {
-        public double windSpeed(){return Math.sqrt(windX*windX+windZ*windZ);}
+    private double pressureGradientMagnitude(double x, double z) {
+        double d = 128.0;
+        double gx = (pressureAt(x + d, z) - pressureAt(x - d, z)) / (2.0 * d);
+        double gz = (pressureAt(x, z + d) - pressureAt(x, z - d)) / (2.0 * d);
+        return Math.sqrt(gx * gx + gz * gz);
     }
-    private record WindVector(double x,double z){ double speed(){return Math.sqrt(x*x+z*z);} }
+
+    private double pressureAt(double x, double z) {
+        double value = 1013.25;
+        for (PressureSystem system : systems) {
+            double dx = x - system.x, dz = z - system.z;
+            value += (system.pressure - 1013.25)
+                    * Math.exp(-(dx * dx + dz * dz) / (2.0 * system.radius * system.radius));
+        }
+        return clamp(value, 950.0, 1050.0);
+    }
+
+    private WindVector windAt(double x, double z) {
+        double d = 128.0;
+        double gx = (pressureAt(x + d, z) - pressureAt(x - d, z)) / (2.0 * d);
+        double gz = (pressureAt(x, z + d) - pressureAt(x, z - d)) / (2.0 * d);
+        double east = -gz * 4800.0 - gx * 1200.0;
+        double south = gx * 4800.0 - gz * 1200.0;
+        double length = Math.sqrt(east * east + south * south);
+        if (length > 1.0) { east /= length; south /= length; }
+        double speed = Math.min(32.0, Math.sqrt(Math.abs(gx) + Math.abs(gz)) * 105.0);
+        return new WindVector(east * speed, south * speed);
+    }
+
+    private static double dewPointCelsius(double temperature, double relativeHumidity) {
+        double t = clamp(temperature, -80.0, 60.0);
+        double rh = clamp(relativeHumidity, 1.0, 100.0) / 100.0;
+        double alpha = Math.log(rh) + 17.625 * t / (243.04 + t);
+        return 243.04 * alpha / (17.625 - alpha);
+    }
+
+    private static double smoothstep(double edge0, double edge1, double value) {
+        double t = clamp((value - edge0) / (edge1 - edge0), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    public long getSimulationTicks() { return simulationTicks; }
+    public int getSeasonLengthDays() { return seasonLengthDays; }
+
+    public record Snapshot(double pressureHpa, double humidity, double windX, double windZ,
+                           double pressureTendency, double cloudCover, double precipitationPotential,
+                           double airTemperature, double feelsLike, double frontStrength,
+                           String front, String weather, String cloudType) {
+        public double windSpeed() { return Math.sqrt(windX * windX + windZ * windZ); }
+    }
+
+    private record WindVector(double x, double z) {
+        double speed() { return Math.sqrt(x * x + z * z); }
+    }
 
     private static final class PressureSystem {
-        private double x,z,pressure,radius,driftX,driftZ,humidity,thermalAnomaly;
-        private PressureSystem(double x,double z,double pressure,double radius,double driftX,double driftZ,double humidity,double thermal) {
-            this.x=x;this.z=z;this.pressure=pressure;this.radius=radius;this.driftX=driftX;this.driftZ=driftZ;this.humidity=humidity;this.thermalAnomaly=thermal;
+        private double x, z, pressure, radius, driftX, driftZ, humidity, thermalAnomaly, pressureTendency;
+        private PressureSystem(double x, double z, double pressure, double radius, double driftX, double driftZ,
+                               double humidity, double thermalAnomaly) {
+            this.x=x; this.z=z; this.pressure=pressure; this.radius=radius;
+            this.driftX=driftX; this.driftZ=driftZ; this.humidity=humidity; this.thermalAnomaly=thermalAnomaly;
         }
         private void advance(int ticks) {
-            x+=driftX*ticks; z+=driftZ*ticks;
-            double phase=Math.sin((x+z)/5500.0+ticks*0.0007);
-            pressure=Math.max(980.0,Math.min(1032.0,pressure+(pressure<1013.25?-1.0:1.0)*phase*0.035));
-            humidity=Math.max(18.0,Math.min(98.0,humidity+phase*0.08));
-            thermalAnomaly=Math.max(-14.0,Math.min(14.0,thermalAnomaly+Math.cos(phase)*0.008));
+            x += driftX * ticks; z += driftZ * ticks;
+            double oldPressure = pressure;
+            double phase = Math.sin((x + z) / 5500.0 + ticks * 0.0007);
+            pressure = clamp(pressure + (pressure < 1013.25 ? -1.0 : 1.0) * phase * 0.035, 980.0, 1032.0);
+            pressureTendency = (pressure - oldPressure) * (1000.0 / ticks);
+            humidity = clamp(humidity + phase * 0.08, 18.0, 98.0);
+            thermalAnomaly = clamp(thermalAnomaly + Math.cos(phase) * 0.008, -14.0, 14.0);
         }
         private CompoundTag save() {
-            CompoundTag t=new CompoundTag();t.putDouble("x",x);t.putDouble("z",z);t.putDouble("pressure",pressure);
-            t.putDouble("radius",radius);t.putDouble("driftX",driftX);t.putDouble("driftZ",driftZ);
-            t.putDouble("humidity",humidity);t.putDouble("thermalAnomaly",thermalAnomaly);return t;
+            CompoundTag tag = new CompoundTag();
+            tag.putDouble("x",x); tag.putDouble("z",z); tag.putDouble("pressure",pressure);
+            tag.putDouble("radius",radius); tag.putDouble("driftX",driftX); tag.putDouble("driftZ",driftZ);
+            tag.putDouble("humidity",humidity); tag.putDouble("thermalAnomaly",thermalAnomaly);
+            tag.putDouble("pressureTendency",pressureTendency);
+            return tag;
         }
-        private static PressureSystem load(CompoundTag t) {
-            return new PressureSystem(t.getDouble("x"),t.getDouble("z"),t.getDouble("pressure"),Math.max(500.0,t.getDouble("radius")),
-                    t.getDouble("driftX"),t.getDouble("driftZ"),clamp(t.getDouble("humidity"),0,100),t.getDouble("thermalAnomaly"));
+        private static PressureSystem load(CompoundTag tag) {
+            PressureSystem system = new PressureSystem(tag.getDouble("x"), tag.getDouble("z"),
+                    tag.getDouble("pressure"), Math.max(500.0, tag.getDouble("radius")),
+                    tag.getDouble("driftX"), tag.getDouble("driftZ"),
+                    clamp(tag.getDouble("humidity"),0.0,100.0), tag.getDouble("thermalAnomaly"));
+            system.pressureTendency = tag.getDouble("pressureTendency");
+            return system;
         }
     }
 }
