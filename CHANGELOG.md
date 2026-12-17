@@ -1,5 +1,12 @@
 # Changelog
 
+## Atmosphere ALPHA v1.1.1
+- Fixed the AFTER_SKY coordinate-space mistake: the stage receives a fresh identity PoseStack, while Minecraft's active world model-view matrix already contains camera translation and rotation.
+- Cloud vertices are now submitted in absolute world coordinates with an identity local transform; camera translation is no longer subtracted a second time.
+- Temporarily disabled wind advection and wind-derived cloud heading to isolate the camera transform during in-game verification.
+- Kept deterministic grid-based cloud positions, cloud shapes, height layers, and sun-angle shading.
+
+
 ## Atmosphere ALPHA v1.1.0
 - Combined the camera/world-coordinate correction with the next cloud-rendering improvement pass.
 - Cloud-cell positions are stable absolute world coordinates; camera position only selects nearby objects to render.
