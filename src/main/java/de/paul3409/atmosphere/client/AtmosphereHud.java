@@ -17,6 +17,8 @@ import java.util.Locale;
 @EventBusSubscriber(modid = Atmosphere.MOD_ID, value = Dist.CLIENT)
 public final class AtmosphereHud {
     private static boolean enabled = true;
+    private static final int[] FORECAST_HOURS = {8, 14, 19, 2};
+    private static final String[] FORECAST_LABELS = {"Morgen", "Mittag", "Abend", "Nacht"};
 
     private AtmosphereHud() {
     }
@@ -44,8 +46,8 @@ public final class AtmosphereHud {
         GuiGraphics graphics = event.getGuiGraphics();
         int x = 8;
         int y = 8;
-        int width = 174;
-        int height = 111;
+        int width = 178;
+        int height = 166;
 
         graphics.fill(x, y, x + width, y + height, 0xB9101722);
         graphics.fill(x, y, x + width, y + 2, 0xFF79BFE8);
@@ -61,8 +63,24 @@ public final class AtmosphereHud {
         graphics.drawString(minecraft.font,
                 String.format(Locale.ROOT, "Gefühlt: %.1f °C", temperature),
                 x + 8, y + 69, 0xFFE7EEF5, false);
+
         graphics.fill(x + 7, y + 83, x + width - 7, y + 84, 0x665F8199);
         graphics.drawString(minecraft.font, "Vorhersage (vorläufig)", x + 8, y + 88, 0xFFBFE8FF, false);
+
+        for (int i = 0; i < FORECAST_HOURS.length; i++) {
+            long forecastTime = nextOccurrenceOfHour(dayTime, FORECAST_HOURS[i]);
+            double forecastTemperature = AtmosphereClimate.temperatureCelsius(
+                    level, pos, forecastTime, seasonLength);
+            String line = String.format(Locale.ROOT, "%-7s  Klar   %.1f °C",
+                    FORECAST_LABELS[i], forecastTemperature);
+            graphics.drawString(minecraft.font, line, x + 8, y + 101 + i * 12, 0xFFE7EEF5, false);
+        }
+    }
+
+    private static long nextOccurrenceOfHour(long currentDayTime, int hour) {
+        long dayStart = currentDayTime - Math.floorMod(currentDayTime, 24_000L);
+        long target = dayStart + Math.floorMod(hour - 6, 24) * 1_000L;
+        return target < currentDayTime ? target + 24_000L : target;
     }
 
     private static String formatTime(long dayTime) {
