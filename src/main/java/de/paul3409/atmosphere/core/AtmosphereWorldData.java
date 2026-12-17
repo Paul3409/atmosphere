@@ -125,7 +125,7 @@ public final class AtmosphereWorldData extends SavedData {
                            String front,String weather,double airTemperature,double feelsLike) {
         public double windSpeed(){return Math.sqrt(windX*windX+windZ*windZ);}
     }
-    private record WindVector(double x,double z){}
+    private record WindVector(double x,double z){ double speed(){return Math.sqrt(x*x+z*z);} }
 
     private static final class PressureSystem {
         private double x,z,pressure,radius,driftX,driftZ,humidity,thermalAnomaly;
