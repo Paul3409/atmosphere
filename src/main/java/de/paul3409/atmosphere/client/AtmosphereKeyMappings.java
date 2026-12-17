@@ -2,7 +2,7 @@ package de.paul3409.atmosphere.client;
 
 import de.paul3409.atmosphere.Atmosphere;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
