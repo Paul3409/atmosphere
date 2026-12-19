@@ -77,6 +77,16 @@ public final class WeatherSimulation {
         WeatherType weather = classifyWeather(temperature, humidity, instability,
                 windShear, cloudCover, precipitation);
 
+        // Align the dominant cloud label with the diagnosed precipitation system.
+        cloud = switch (weather) {
+            case RAIN, SNOW, SLEET -> CloudType.NIMBOSTRATUS;
+            case SHOWERS -> instability > 0.88
+                    ? CloudType.CUMULUS_CONGESTUS : CloudType.TOWERING_CUMULUS;
+            case HAIL, THUNDERSTORM -> CloudType.CUMULONIMBUS;
+            case SUPERCELL -> CloudType.ANVIL;
+            default -> cloud;
+        };
+
         return new WeatherSnapshot(weather, cloud, temperature, pressure, humidity,
                 windX, windZ, windShear, instability, cloudCover, cloudGrowth,
                 orographicLift, precipitation, gameTime);
