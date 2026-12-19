@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[52,)"
+license="MIT"
+[[mods]]
+modId="atmosphere"
+version="1.0.0"
+displayName="Atmosphere"
+authors="Paul3409"
+description='''A regional weather simulation for Minecraft Forge 1.21.1.'''
+[[dependencies.atmosphere]]
+modId="forge"
+mandatory=true
+versionRange="[52,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.atmosphere]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"

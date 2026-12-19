@@ -1,25 +1,20 @@
 plugins {
-    id 'java'
-    id 'net.neoforged.moddev' version '2.0.107'
+    id 'eclipse'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
-group = 'de.paul3409.atmosphere'
-version = mod_version
-base { archivesName = "Atmosphere-${minecraft_version}-${mod_version}" }
-java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
-neoForge {
-    version = neo_form_version
+group = 'de.paul3409'
+version = '1.0.0'
+archivesBaseName = 'atmosphere'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+minecraft {
+    mappings channel: 'official', version: '1.21.1'
+    copyIdeResources = true
     runs {
-        client { client() }
-        server { server(); programArgument '--nogui' }
-        gameTestServer { type = 'gameTestServer' }
-        data { data() }
+        configureEach { workingDirectory project.file('run'); property 'forge.logging.console.level', 'info'; mods { atmosphere { source sourceSets.main } } }
+        client {}
+        server { args '--nogui' }
     }
-    mods { atmosphere { sourceSet sourceSets.main } }
 }
-sourceSets.main.resources { srcDir 'src/generated/resources' }
-processResources {
-    def replaceProperties = [minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range, neo_form_version: neo_form_version, loader_version_range: loader_version_range, mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description]
-    inputs.properties replaceProperties
-    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) { expand replaceProperties }
-}
+dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.0' }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
