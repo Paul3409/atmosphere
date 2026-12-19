@@ -15,6 +15,9 @@ public final class WeatherWorldData extends SavedData {
     private int controlMode = -1;
     private int daysPerYear = SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
     private long calendarDayOffset;
+    private long extremaDay = Long.MIN_VALUE;
+    private double dailyMinimum = Double.POSITIVE_INFINITY;
+    private double dailyMaximum = Double.NEGATIVE_INFINITY;
 
     public static WeatherWorldData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -59,6 +62,9 @@ public final class WeatherWorldData extends SavedData {
         data.daysPerYear = SeasonCalendar.isValidYearLength(savedYearLength)
             ? savedYearLength : SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
         data.calendarDayOffset = tag.getLong("calendarDayOffset");
+        data.extremaDay = tag.contains("extremaDay") ? tag.getLong("extremaDay") : Long.MIN_VALUE;
+        data.dailyMinimum = tag.contains("dailyMinimum") ? tag.getDouble("dailyMinimum") : Double.POSITIVE_INFINITY;
+        data.dailyMaximum = tag.contains("dailyMaximum") ? tag.getDouble("dailyMaximum") : Double.NEGATIVE_INFINITY;
         return data;
     }
 
@@ -81,6 +87,9 @@ public final class WeatherWorldData extends SavedData {
         tag.putInt("controlMode", controlMode);
         tag.putInt("daysPerYear", daysPerYear);
         tag.putLong("calendarDayOffset", calendarDayOffset);
+        tag.putLong("extremaDay", extremaDay);
+        if (Double.isFinite(dailyMinimum)) tag.putDouble("dailyMinimum", dailyMinimum);
+        if (Double.isFinite(dailyMaximum)) tag.putDouble("dailyMaximum", dailyMaximum);
         return tag;
     }
 
@@ -90,6 +99,23 @@ public final class WeatherWorldData extends SavedData {
     public void setControlMode(int mode) {
         if (mode < -1 || mode > 4) throw new IllegalArgumentException("Invalid weather mode: " + mode);
         if (controlMode != mode) { controlMode = mode; setDirty(); }
+    }
+    public double dailyMinimum() { return Double.isFinite(dailyMinimum) ? dailyMinimum : state.temperatureCelsius(); }
+    public double dailyMaximum() { return Double.isFinite(dailyMaximum) ? dailyMaximum : state.temperatureCelsius(); }
+    public void updateDailyExtremes(WeatherState current) {
+        long day = Math.floorDiv(current.gameTime(), 24000L);
+        if (day != extremaDay) {
+            extremaDay = day;
+            dailyMinimum = current.temperatureCelsius();
+            dailyMaximum = current.temperatureCelsius();
+            setDirty();
+            return;
+        }
+        double low = Math.min(dailyMinimum, current.temperatureCelsius());
+        double high = Math.max(dailyMaximum, current.temperatureCelsius());
+        if (low != dailyMinimum || high != dailyMaximum) {
+            dailyMinimum = low; dailyMaximum = high; setDirty();
+        }
     }
     public int daysPerYear() { return daysPerYear; }
     public long calendarDayOffset() { return calendarDayOffset; }
