@@ -21,6 +21,8 @@ public final class WeatherEngine {
     private double inversionStrength;
     private WeatherState.WindDirection windDirection;
     private WeatherState latest;
+    /** -1 = natural simulation; 0 clear, 1 cloudy, 2 rain, 3 snow, 4 storm. */
+    private int controlMode = -1;
 
     public WeatherEngine(long worldSeed) {
         this(worldSeed, new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
@@ -78,8 +80,14 @@ public final class WeatherEngine {
         double airMassHumidity = 0.02 + airMassBelt * 0.12;
         double humidityTarget = clamp(0.57 + (1013.0 - pressureHpa) * 0.014
             + airMassHumidity + noise * 0.12, 0.20, 0.99);
+        if (controlMode >= 0) humidityTarget = switch (controlMode) {
+            case 0 -> 0.35; case 1 -> 0.72; case 2 -> 0.90; case 3 -> 0.88; default -> 0.96;
+        };
         humidity = approach(humidity, humidityTarget, UPDATE_STEP_FRACTION);
         double cloudTarget = clamp(0.42 + (1013.0 - pressureHpa) * 0.035 + (humidity - 0.50) * 0.72, 0.0, 1.0);
+        if (controlMode >= 0) cloudTarget = switch (controlMode) {
+            case 0 -> 0.08; case 1 -> 0.78; case 2, 3 -> 0.94; default -> 1.0;
+        };
         cloudiness = approach(cloudiness, cloudTarget, UPDATE_STEP_FRACTION);
 
         long day = Math.floorDiv(gameTime, 24_000L);
@@ -125,6 +133,15 @@ public final class WeatherEngine {
                 }
             }
         }
+        if (controlMode >= 0) {
+            precipitation = switch (controlMode) {
+                case 0, 1 -> WeatherState.Precipitation.NONE;
+                case 2 -> temperature <= 1.5 ? WeatherState.Precipitation.SNOW : WeatherState.Precipitation.RAIN;
+                case 3 -> WeatherState.Precipitation.SNOW;
+                default -> temperature <= 1.5 ? WeatherState.Precipitation.SNOW : WeatherState.Precipitation.RAIN;
+            };
+            intensity = switch (controlMode) { case 2, 3 -> 0.65; case 4 -> 1.0; default -> 0.0; };
+        }
         // Front passages enhance lift and moisture convergence gradually.
         if (frontType != WeatherState.FrontType.NONE && precipitation != WeatherState.Precipitation.NONE) {
             intensity = clamp(intensity + 0.08, 0.0, 1.0);
@@ -165,6 +182,13 @@ public final class WeatherEngine {
         this.calendarDayOffset = calendarDayOffset;
     }
 
+    /** Selects a persistent GUI weather preset; atmospheric fields still transition gradually. */
+    public void setControlMode(int mode) {
+        if (mode < -1 || mode > 4) throw new IllegalArgumentException("Unknown weather mode: " + mode);
+        controlMode = mode;
+    }
+
+    public int controlMode() { return controlMode; }
     public WeatherState current() { return latest; }
     public long updateCount() { return updateCount; }
     public boolean shouldLogStatus() {
