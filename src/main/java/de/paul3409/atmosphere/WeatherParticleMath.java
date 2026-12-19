@@ -16,6 +16,10 @@ public final class WeatherParticleMath {
         return clamp(windSpeedKmh, 0.0, 160.0) / 360.0;
     }
 
+    public static double windDrift(double windSpeedKmh, double directionComponent) {
+        return windDrift(windSpeedKmh) * clamp(directionComponent, -1.0, 1.0);
+    }
+
     public static double fallSpeed(WeatherState.Precipitation type, double intensity) {
         double amount = intensity(intensity);
         return type == WeatherState.Precipitation.SNOW
