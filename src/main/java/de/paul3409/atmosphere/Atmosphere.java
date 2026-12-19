@@ -38,10 +38,12 @@ public final class Atmosphere {
             WeatherState state = weatherEngine.update(overworld.getDayTime());
             worldData.setState(state, weatherEngine.updateCount());
             if (weatherEngine.shouldLogStatus()) {
-                LOGGER.info("Atmosphere: pressure={} hPa ({}), front={}, airMass={}, clouds={}%, humidity={}%, wind={} km/h from {}, precipitation={}",
+                LOGGER.info("Atmosphere: pressure={} hPa ({}), front={}, airMass={}, clouds={}%, humidity={}%, temperature={} °C (feels like {} °C), wind={} km/h, gusts={} km/h ({}) from {}, precipitation={}",
                     Math.round(state.pressureHpa()), state.pressureSystem(), state.frontType(), state.airMass(),
                     Math.round(state.cloudiness() * 100.0), Math.round(state.relativeHumidity() * 100.0),
-                    Math.round(state.windSpeedKmh()), state.windDirection(), state.precipitation());
+                    Math.round(state.temperatureCelsius()), Math.round(state.feelsLikeCelsius()),
+                    Math.round(state.windSpeedKmh()), Math.round(state.windGustKmh()), state.gustCategory(),
+                    state.windDirection(), state.precipitation());
             }
         }
         if (event.getServer().getTickCount() % 4 == 0 && worldData != null) {

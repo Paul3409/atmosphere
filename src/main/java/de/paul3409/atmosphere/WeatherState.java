@@ -20,6 +20,34 @@ public record WeatherState(
     public enum PressureSystem { HIGH, NEUTRAL, LOW }
     public enum FrontType { NONE, WARM, COLD, OCCLUDED }
     public enum AirMass { ARCTIC, POLAR, TEMPERATE, SUBTROPICAL }
+    public enum GustCategory { NORMAL, STRONG, STORM_FORCE, HURRICANE_FORCE }
+
+    /** Wind chill below 10 °C; humid-heat approximation above 27 °C. */
+    public double feelsLikeCelsius() {
+        double temperature = temperatureCelsius;
+        double wind = windSpeedKmh;
+        if (temperature <= 10.0 && wind >= 4.8) {
+            double windPower = Math.pow(wind, 0.16);
+            double chill = 13.12 + 0.6215 * temperature - 11.37 * windPower
+                + 0.3965 * temperature * windPower;
+            return Math.min(temperature, chill);
+        }
+        if (temperature >= 27.0) {
+            double humidity = relativeHumidity * 100.0;
+            double vaporPressure = humidity / 100.0 * 6.105
+                * Math.exp(17.27 * temperature / (237.7 + temperature));
+            return temperature + (0.33 * vaporPressure - 0.70 * (wind / 3.6) - 4.0) / 1.8;
+        }
+        return temperature;
+    }
+
+    /** Severity is based on gusts, never on sustained wind speed. */
+    public GustCategory gustCategory() {
+        if (windGustKmh >= 118.0) return GustCategory.HURRICANE_FORCE;
+        if (windGustKmh >= 90.0) return GustCategory.STORM_FORCE;
+        if (windGustKmh >= 60.0) return GustCategory.STRONG;
+        return GustCategory.NORMAL;
+    }
 
     /** Eight-point compass rose with Minecraft world-axis vectors. */
     public enum WindDirection {

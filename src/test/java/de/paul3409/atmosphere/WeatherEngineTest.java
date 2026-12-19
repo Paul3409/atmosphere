@@ -56,6 +56,34 @@ class WeatherEngineTest {
     }
 
     @Test
+    void gustWarningsUseGustSpeedThresholds() {
+        WeatherState base = new WeatherState(0, 1013, 0.4, 0.5, 15, 20, 89.9,
+            WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
+            WeatherState.FrontType.NONE, WeatherState.AirMass.TEMPERATE,
+            WeatherState.Precipitation.NONE, 0);
+        assertEquals(WeatherState.GustCategory.STRONG, base.gustCategory());
+        assertEquals(WeatherState.GustCategory.STORM_FORCE, withGust(base, 90).gustCategory());
+        assertEquals(WeatherState.GustCategory.HURRICANE_FORCE, withGust(base, 118).gustCategory());
+        assertEquals(WeatherState.GustCategory.NORMAL, withGust(base, 59.9).gustCategory());
+    }
+
+    @Test
+    void feelsLikeTemperatureAccountsForWindChill() {
+        WeatherState cold = new WeatherState(0, 1013, 0.4, 0.5, 0, 30, 40,
+            WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
+            WeatherState.FrontType.NONE, WeatherState.AirMass.POLAR,
+            WeatherState.Precipitation.NONE, 0);
+        assertTrue(cold.feelsLikeCelsius() < cold.temperatureCelsius());
+    }
+
+    private static WeatherState withGust(WeatherState state, double gust) {
+        return new WeatherState(state.gameTime(), state.pressureHpa(), state.cloudiness(),
+            state.relativeHumidity(), state.temperatureCelsius(), state.windSpeedKmh(), gust,
+            state.windDirection(), state.pressureSystem(), state.frontType(), state.airMass(),
+            state.precipitation(), state.precipitationIntensity());
+    }
+
+    @Test
     void engineAlwaysProvidesSnapshot() {
         WeatherEngine engine = new WeatherEngine(7L);
         assertNotNull(engine.current());
