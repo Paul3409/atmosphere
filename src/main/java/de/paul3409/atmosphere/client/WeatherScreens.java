@@ -1,122 +1,171 @@
 package de.paul3409.atmosphere.client;
 
 import de.paul3409.atmosphere.WeatherState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** M: settings, H: live weather information, R: compact synoptic radar. */
+import java.util.Locale;
+
+/** Polished M/H/R weather interfaces. Radar remains an explicitly schematic local visualization. */
 public final class WeatherScreens {
     private WeatherScreens() {}
 
     public static boolean celsius = true;
     public static boolean showRadarLabels = true;
+    public static boolean showDetails = true;
+    private static final int PANEL = 0xF014202B;
+    private static final int PANEL_ALT = 0xFF1D2D3A;
+    private static final int TEXT = 0xFFF1F6F8;
+    private static final int MUTED = 0xFF9FB8C7;
+    private static final int ACCENT = 0xFF61B7D5;
+    private static final int GOOD = 0xFF78C6A3;
+    private static final int WARN = 0xFFFFC56E;
 
-    public static void openSettings() { net.minecraft.client.Minecraft.getInstance().setScreen(new SettingsScreen()); }
-    public static void openInfo() { net.minecraft.client.Minecraft.getInstance().setScreen(new InfoScreen()); }
-    public static void openRadar() { net.minecraft.client.Minecraft.getInstance().setScreen(new RadarScreen()); }
+    public static void openSettings() { if (inWorld()) Minecraft.getInstance().setScreen(new SettingsScreen()); }
+    public static void openInfo() { if (inWorld()) Minecraft.getInstance().setScreen(new InfoScreen()); }
+    public static void openRadar() { if (inWorld()) Minecraft.getInstance().setScreen(new RadarScreen()); }
+    private static boolean inWorld() { return Minecraft.getInstance().level != null; }
 
     private abstract static class AtmosphereScreen extends Screen {
         protected AtmosphereScreen(String title) { super(Component.literal(title)); }
-        protected void panel(GuiGraphics g, String heading, String subtitle) {
-            int left = width / 2 - 170, top = height / 2 - 112;
-            g.fill(0, 0, width, height, 0x99050910);
-            g.fill(left, top, left + 340, top + 224, 0xF014202B);
-            g.fill(left, top, left + 340, top + 2, 0xFF61B7D5);
-            g.drawString(font, heading, left + 16, top + 13, 0xFFFFFFFF, false);
-            g.drawString(font, subtitle, left + 16, top + 29, 0xFF9FB8C7, false);
+        protected int left() { return Math.max(12, width / 2 - Math.min(230, (width - 24) / 2)); }
+        protected int right() { return Math.min(width - 12, width / 2 + Math.min(230, (width - 24) / 2)); }
+        protected int top() { return Math.max(12, height / 2 - 132); }
+        protected int panelWidth() { return right() - left(); }
+        protected void shell(GuiGraphics g, String heading, String subtitle, String tab) {
+            g.fill(0, 0, width, height, 0xB8071018);
+            int l = left(), t = top(), r = right();
+            g.fill(l, t, r, Math.min(height - 12, t + 264), PANEL);
+            g.fill(l, t, r, t + 3, ACCENT);
+            g.fill(l, t + 43, r, t + 44, 0xFF344B59);
+            g.drawString(font, "ATMOSPHERE  /  " + tab, l + 15, t + 10, ACCENT, false);
+            g.drawString(font, heading, l + 15, t + 23, TEXT, false);
+            g.drawString(font, subtitle, l + 15, t + 52, MUTED, false);
         }
-        protected void closeButton() {
-            addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
-                .bounds(width / 2 - 50, height / 2 + 83, 100, 20).build());
+        protected void navButtons() {
+            int y = Math.min(height - 32, top() + 232), x = left() + 14;
+            addRenderableWidget(Button.builder(Component.literal("M · Einstellungen"), b -> openSettings()).bounds(x, y, 112, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("H · Wetterlage"), b -> openInfo()).bounds(x + 118, y, 104, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("R · Radar"), b -> openRadar()).bounds(x + 228, y, 82, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose()).bounds(right() - 34, y, 20, 20).build());
         }
         protected WeatherState weather() { return ClientWeatherData.latest(); }
-        protected String value(double v, String unit) { return String.format(java.util.Locale.ROOT, "%.1f%s", v, unit); }
+        protected String fmt(double v, String unit) { return String.format(Locale.GERMANY, "%.1f%s", v, unit); }
+        protected String temperature(double c) { return fmt(celsius ? c : c * 9 / 5 + 32, celsius ? " °C" : " °F"); }
+        protected void metric(GuiGraphics g, int x, int y, int w, String label, String value, int color) {
+            g.fill(x, y, x + w, y + 34, PANEL_ALT);
+            g.drawString(font, label, x + 8, y + 5, MUTED, false);
+            g.drawString(font, value, x + 8, y + 18, color, false);
+        }
+        protected void noData(GuiGraphics g, int x, int y) {
+            g.drawString(font, "Warte auf Wetterdaten des lokalen Weltenservers …", x, y, WARN, false);
+        }
     }
 
     private static final class SettingsScreen extends AtmosphereScreen {
-        SettingsScreen() { super("Atmosphere – Einstellungen"); }
+        SettingsScreen() { super("Einstellungen"); }
         @Override protected void init() {
-            int x = width / 2 - 145, y = height / 2 - 65;
-            addRenderableWidget(Button.builder(Component.literal("Temperatureinheit: " + (celsius ? "°C" : "°F")),
-                b -> { celsius = !celsius; b.setMessage(Component.literal("Temperatureinheit: " + (celsius ? "°C" : "°F"))); })
-                .bounds(x, y, 290, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Radar-Beschriftungen: " + (showRadarLabels ? "Ein" : "Aus")),
-                b -> { showRadarLabels = !showRadarLabels; b.setMessage(Component.literal("Radar-Beschriftungen: " + (showRadarLabels ? "Ein" : "Aus"))); })
-                .bounds(x, y + 27, 290, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Wetterinformationen öffnen"), b -> openInfo())
-                .bounds(x, y + 54, 140, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Wetterradar öffnen"), b -> openRadar())
-                .bounds(x + 150, y + 54, 140, 20).build());
-            closeButton();
+            int x = left() + 15, y = top() + 78, w = panelWidth() - 30;
+            addRenderableWidget(Button.builder(Component.literal("Temperatureinheit: " + (celsius ? "Celsius (°C)" : "Fahrenheit (°F)")),
+                b -> { celsius = !celsius; b.setMessage(Component.literal("Temperatureinheit: " + (celsius ? "Celsius (°C)" : "Fahrenheit (°F)"))); })
+                .bounds(x, y, w, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Radar-Beschriftungen: " + onOff(showRadarLabels)),
+                b -> { showRadarLabels = !showRadarLabels; b.setMessage(Component.literal("Radar-Beschriftungen: " + onOff(showRadarLabels))); })
+                .bounds(x, y + 27, w, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Erweiterte Messwerte: " + onOff(showDetails)),
+                b -> { showDetails = !showDetails; b.setMessage(Component.literal("Erweiterte Messwerte: " + onOff(showDetails))); })
+                .bounds(x, y + 54, w, 20).build());
+            navButtons();
         }
+        private String onOff(boolean v) { return v ? "Ein" : "Aus"; }
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-            renderBackground(g, mx, my, partial);
-            panel(g, "Einstellungen", "Anzeigeoptionen für die lokale Einzelspielerwelt");
-            g.drawString(font, "Die Wettersteuerung wird in einem späteren Ausbau ergänzt.", width / 2 - 145, height / 2 + 17, 0xFFD4E0E8, false);
-            g.drawString(font, "Alle Wetterdaten stammen aus der Simulation der Welt.", width / 2 - 145, height / 2 + 31, 0xFF9FB8C7, false);
+            shell(g, "Anzeige & Oberfläche", "Persönliche Darstellung der lokalen Einzelspielerwelt", "M / SETTINGS");
+            int x = left() + 16, y = top() + 115;
+            g.drawString(font, "Temperatur", x, y, TEXT, false);
+            g.drawString(font, "Alle Temperaturwerte in H und R folgen dieser Einheit.", x, y + 13, MUTED, false);
+            g.drawString(font, "Radar", x, y + 41, TEXT, false);
+            g.drawString(font, "Beschriftungen und Messwertdetails lassen sich getrennt schalten.", x, y + 54, MUTED, false);
+            g.drawString(font, "Hinweis", x, y + 82, TEXT, false);
+            g.drawString(font, "Die Wetterentwicklung bleibt Teil der Simulation; diese Optionen", x, y + 95, MUTED, false);
+            g.drawString(font, "verändern keine physikalischen Wetterparameter.", x, y + 108, MUTED, false);
             super.render(g, mx, my, partial);
         }
     }
 
     private static final class InfoScreen extends AtmosphereScreen {
-        InfoScreen() { super("Atmosphere – Wetterlage"); }
-        @Override protected void init() { closeButton(); }
+        InfoScreen() { super("Wetterlage"); }
+        @Override protected void init() { navButtons(); }
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-            renderBackground(g, mx, my, partial);
-            panel(g, "Aktuelle Wetterlage", "Live-Daten der Atmosphere-Simulation");
+            shell(g, "Aktuelle Wetterlage", "Messwerte aus der Atmosphere-Simulation · Aktualisierung ca. alle 10 s", "H / LIVE");
             WeatherState s = weather();
-            int x = width / 2 - 150, y = height / 2 - 62, line = 15;
-            if (s == null) {
-                g.drawString(font, "Warte auf die erste Wetteraktualisierung …", x, y, 0xFFFFD27A, false);
-            } else {
-                row(g, x, y, "Temperatur", value(celsius ? s.temperatureCelsius() : s.temperatureCelsius() * 9 / 5 + 32, celsius ? " °C" : " °F")); y += line;
-                row(g, x, y, "Gefühlt", value(celsius ? s.feelsLikeCelsius() : s.feelsLikeCelsius() * 9 / 5 + 32, celsius ? " °C" : " °F")); y += line;
-                row(g, x, y, "Luftdruck", value(s.pressureHpa(), " hPa")); y += line;
-                row(g, x, y, "Luftfeuchtigkeit", value(s.relativeHumidity() * 100, " %")); y += line;
-                row(g, x, y, "Bewölkung", value(s.cloudiness() * 100, " %")); y += line;
-                row(g, x, y, "Wind", value(s.windSpeedKmh(), " km/h") + " " + s.windDirection()); y += line;
-                row(g, x, y, "Böen", value(s.windGustKmh(), " km/h") + " (" + s.gustCategory() + ")"); y += line;
-                row(g, x, y, "Luftmasse", s.airMass().toString()); y += line;
-                row(g, x, y, "Drucksystem / Front", s.pressureSystem() + " / " + s.frontType()); y += line;
-                row(g, x, y, "Niederschlag", s.precipitation() + " · " + value(s.precipitationIntensity() * 100, " %"));
+            int x = left() + 15, y = top() + 76, gap = 8, w = (panelWidth() - 38) / 2;
+            if (s == null) noData(g, x, y);
+            else {
+                metric(g, x, y, w, "TEMPERATUR", temperature(s.temperatureCelsius()), TEXT);
+                metric(g, x + w + gap, y, w, "GEFÜHLT", temperature(s.feelsLikeCelsius()), TEXT);
+                y += 42;
+                metric(g, x, y, w, "LUFTDRUCK", fmt(s.pressureHpa(), " hPa"), TEXT);
+                metric(g, x + w + gap, y, w, "FEUCHTE", fmt(s.relativeHumidity() * 100, " %"), TEXT);
+                y += 42;
+                metric(g, x, y, w, "BEWÖLKUNG", fmt(s.cloudiness() * 100, " %"), TEXT);
+                metric(g, x + w + gap, y, w, "NIEDERSCHLAG", s.precipitation().toString(), s.precipitation() == WeatherState.Precipitation.NONE ? GOOD : WARN);
+                y += 42;
+                metric(g, x, y, w, "WIND", fmt(s.windSpeedKmh(), " km/h"), TEXT);
+                metric(g, x + w + gap, y, w, "BÖEN", fmt(s.windGustKmh(), " km/h"), s.windGustKmh() >= 90 ? WARN : TEXT);
+                y += 42;
+                if (showDetails) {
+                    g.drawString(font, "Windrichtung: " + s.windDirection() + "     Böenstufe: " + s.gustCategory(), x + 2, y + 2, MUTED, false);
+                    g.drawString(font, "Drucksystem: " + s.pressureSystem() + "     Front: " + s.frontType(), x + 2, y + 16, MUTED, false);
+                    g.drawString(font, "Luftmasse: " + s.airMass() + "     Intensität: " + fmt(s.precipitationIntensity() * 100, " %"), x + 2, y + 30, MUTED, false);
+                }
             }
             super.render(g, mx, my, partial);
-        }
-        private void row(GuiGraphics g, int x, int y, String label, String val) {
-            g.drawString(font, label, x, y, 0xFF9FB8C7, false);
-            g.drawString(font, val, x + 150, y, 0xFFFFFFFF, false);
         }
     }
 
     private static final class RadarScreen extends AtmosphereScreen {
-        RadarScreen() { super("Atmosphere – Wetterradar"); }
-        @Override protected void init() { closeButton(); }
+        RadarScreen() { super("Wetterradar"); }
+        @Override protected void init() { navButtons(); }
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-            renderBackground(g, mx, my, partial);
-            panel(g, "Synoptisches Wetterradar", "Schematische regionale Lage – kein Block-genaues Niederschlagsradar");
-            int cx = width / 2, cy = height / 2 + 2, radius = 72;
-            for (int r = radius; r > 0; r -= 18) {
-                int color = r == radius ? 0xFF477386 : 0xFF294653;
-                g.fill(cx - r, cy - 1, cx + r, cy + 1, color);
-                g.fill(cx - 1, cy - r, cx + 1, cy + r, color);
-            }
-            g.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xFFFFD166);
+            shell(g, "Lokales Wetterradar", "Schematische Visualisierung der simulierten Wetterlage – kein Echtzeit-Blockradar", "R / RADAR");
             WeatherState s = weather();
-            if (s != null) {
-                int cloudRadius = (int)(12 + s.cloudiness() * 48);
-                g.fill(cx + 18 - cloudRadius / 2, cy - 30 - cloudRadius / 2,
-                    cx + 18 + cloudRadius / 2, cy - 30 + cloudRadius / 2,
-                    s.precipitation() == WeatherState.Precipitation.NONE ? 0x554F91B8 : 0xAA56B6A8);
-                if (showRadarLabels) {
-                    g.drawString(font, s.pressureSystem().toString(), cx - 160, height / 2 - 73, 0xFFE7F2F7, false);
-                    g.drawString(font, "Wind: " + s.windDirection() + " · " + Math.round(s.windSpeedKmh()) + " km/h",
-                        cx - 160, height / 2 + 64, 0xFFE7F2F7, false);
-                    g.drawString(font, "Niederschlag: " + s.precipitation(), cx + 58, height / 2 - 73, 0xFFE7F2F7, false);
+            int cx = left() + panelWidth() / 2, cy = top() + 151;
+            int radius = Math.min(76, Math.max(42, panelWidth() / 5));
+            // Coordinate grid and range rings.
+            for (int i = 1; i <= 4; i++) {
+                int r = radius * i / 4;
+                g.fill(cx - r, cy - 1, cx + r, cy + 1, 0xFF345260);
+                g.fill(cx - 1, cy - r, cx + 1, cy + r, 0xFF345260);
+                g.fill(cx - r, cy - r, cx - r + 1, cy + r, 0xFF345260);
+                g.fill(cx + r - 1, cy - r, cx + r, cy + r, 0xFF345260);
+            }
+            g.fill(cx - 1, cy - radius - 7, cx + 1, cy + radius + 7, 0xFF294653);
+            g.fill(cx - radius - 7, cy - 1, cx + radius + 7, cy + 1, 0xFF294653);
+            g.drawString(font, "N", cx - 3, cy - radius - 17, MUTED, false);
+            g.drawString(font, "S", cx - 3, cy + radius + 8, MUTED, false);
+            if (s == null) noData(g, left() + 16, top() + 77);
+            else {
+                int cloud = (int)(12 + Math.max(0, Math.min(1, s.cloudiness())) * 42);
+                int precip = s.precipitation() == WeatherState.Precipitation.NONE ? 0x665F9BB8 : 0xAA56B6A8;
+                // Soft-edged pixel cells make intensity and cloud cover visible without claiming geographic precision.
+                for (int ring = 3; ring >= 0; ring--) {
+                    int r = cloud * (ring + 1) / 4;
+                    int alpha = Math.max(35, 115 - ring * 18);
+                    int color = (alpha << 24) | (precip & 0x00FFFFFF);
+                    g.fill(cx + 18 - r, cy - 24 - r / 2, cx + 18 + r, cy - 24 + r / 2, color);
                 }
-            } else {
-                g.drawString(font, "Warte auf Wetterdaten …", cx - 55, cy + 82, 0xFFFFD27A, false);
+                int dx = (int)Math.round(s.windDirection().x() * Math.min(28, s.windSpeedKmh() / 3));
+                int dz = (int)Math.round(s.windDirection().z() * Math.min(28, s.windSpeedKmh() / 3));
+                g.fill(cx - dx / 2 - 2, cy - dz / 2 - 2, cx - dx / 2 + 3, cy - dz / 2 + 3, 0xFFFFD166);
+                g.fill(cx + dx / 2 - 1, cy + dz / 2 - 1, cx + dx / 2 + 2, cy + dz / 2 + 2, 0xFFFFD166);
+                if (showRadarLabels) {
+                    g.drawString(font, s.pressureSystem() + " · " + s.frontType(), left() + 15, top() + 76, TEXT, false);
+                    g.drawString(font, "Wind " + s.windDirection() + " / " + Math.round(s.windSpeedKmh()) + " km/h", left() + 15, top() + 205, MUTED, false);
+                    g.drawString(font, "Niederschlag " + s.precipitation() + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 217, MUTED, false);
+                }
             }
             super.render(g, mx, my, partial);
         }
