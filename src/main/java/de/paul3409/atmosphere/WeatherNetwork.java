@@ -14,7 +14,7 @@ public final class WeatherNetwork {
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(WeatherSyncPayload.TYPE,
+        event.registrar("1").playToServer(WeatherControlPayload.TYPE, WeatherControlPayload.STREAM_CODEC,\n            (payload, context) -> context.enqueueWork(\n                () -> Atmosphere.applyWeatherControl(context.player(), payload.mode())));\n        event.registrar("1").playToClient(WeatherSyncPayload.TYPE,
             WeatherSyncPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(
                 () -> ClientWeatherData.accept(payload.toState())));
