@@ -12,6 +12,7 @@ public final class WeatherWorldData extends SavedData {
         WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
         WeatherState.FrontType.NONE, WeatherState.AirMass.TEMPERATE, WeatherState.Precipitation.NONE, 0.0);
     private long updateCount;
+    private int controlMode = -1;
     private int daysPerYear = SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
     private long calendarDayOffset;
 
@@ -52,6 +53,8 @@ public final class WeatherWorldData extends SavedData {
             tag.getDouble("windSpeed"), tag.getDouble("windGust"), direction, pressureSystem,
             frontType, airMass, precipitation, tag.getDouble("precipitationIntensity"));
         data.updateCount = Math.max(0L, tag.getLong("updateCount"));
+        int savedMode = tag.contains("controlMode") ? tag.getInt("controlMode") : -1;
+        data.controlMode = savedMode >= -1 && savedMode <= 4 ? savedMode : -1;
         int savedYearLength = tag.contains("daysPerYear") ? tag.getInt("daysPerYear") : SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
         data.daysPerYear = SeasonCalendar.isValidYearLength(savedYearLength)
             ? savedYearLength : SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
@@ -75,6 +78,7 @@ public final class WeatherWorldData extends SavedData {
         tag.putString("precipitation", state.precipitation().name());
         tag.putDouble("precipitationIntensity", state.precipitationIntensity());
         tag.putLong("updateCount", updateCount);
+        tag.putInt("controlMode", controlMode);
         tag.putInt("daysPerYear", daysPerYear);
         tag.putLong("calendarDayOffset", calendarDayOffset);
         return tag;
@@ -82,6 +86,11 @@ public final class WeatherWorldData extends SavedData {
 
     public WeatherState state() { return state; }
     public long updateCount() { return updateCount; }
+    public int controlMode() { return controlMode; }
+    public void setControlMode(int mode) {
+        if (mode < -1 || mode > 4) throw new IllegalArgumentException("Invalid weather mode: " + mode);
+        if (controlMode != mode) { controlMode = mode; setDirty(); }
+    }
     public int daysPerYear() { return daysPerYear; }
     public long calendarDayOffset() { return calendarDayOffset; }
 
