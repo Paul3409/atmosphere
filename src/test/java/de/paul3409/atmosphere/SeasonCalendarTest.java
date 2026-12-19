@@ -55,6 +55,17 @@ class SeasonCalendarTest {
     }
 
     @Test
+    void seasonalPhaseTemperatureOffsetVariesWithinEachSeason() {
+        SeasonCalendar calendar = new SeasonCalendar(48);
+        assertNotEquals(calendar.seasonalPhaseTemperatureOffset(0),
+            calendar.seasonalPhaseTemperatureOffset(8), 0.05);
+        assertNotEquals(calendar.seasonalPhaseTemperatureOffset(12),
+            calendar.seasonalPhaseTemperatureOffset(20), 0.05);
+        assertNotEquals(calendar.seasonalPhaseTemperatureOffset(36),
+            calendar.seasonalPhaseTemperatureOffset(44), 0.05);
+    }
+
+    @Test
     void annualTemperatureCurveIsSmoothAndSeasonallyCorrect() {
         SeasonCalendar calendar = new SeasonCalendar(48);
         assertTrue(calendar.seasonalTemperatureOffset(18)
