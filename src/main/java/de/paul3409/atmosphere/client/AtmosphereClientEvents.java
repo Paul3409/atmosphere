@@ -9,7 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.world.level.Heightmap;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
@@ -59,7 +59,7 @@ public final class AtmosphereClientEvents {
         }
 
         int amount = Math.max(1, (int) Math.round(weather.precipitation()
-                * (2 + AtmosphereClientState.particleDensity() * 2)));
+                * (2 + AtmosphereClientState.particleDensity * 2)));
         for (int i = 0; i < amount; i++) {
             double x = player.getX() + player.getRandom().nextDouble() * 24.0 - 12.0;
             double z = player.getZ() + player.getRandom().nextDouble() * 24.0 - 12.0;

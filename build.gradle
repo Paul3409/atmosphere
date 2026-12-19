@@ -44,5 +44,4 @@ jar {
             'Implementation-Vendor'   : 'Paul3409'
         ])
     }
-    finalizedBy 'reobfJar'
 }
