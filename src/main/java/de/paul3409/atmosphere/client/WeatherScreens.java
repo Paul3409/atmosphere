@@ -246,12 +246,11 @@ public final class WeatherScreens {
                 if (showRadarLabels) {
                     g.drawString(font, s.pressureSystem() + " · " + s.frontType(), left() + 15, top() + 76, TEXT, false);
                     g.drawString(font, "Wind " + directionName(s.windDirection()) + " / " + Math.round(s.windSpeedKmh()) + " km/h", left() + 15, top() + 302, MUTED, false);
-                    g.drawString(font, "Echo: " + precipitationName(s.precipitation()) + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 317, MUTED, false);
-                    g.drawString(font, "Zeit: " + (radarOffset == 0 ? "aktuell" : "-" + radarOffset * 10 + " s")
-                        + " · Verlauf: " + ClientWeatherData.historySize() + " Messungen", left() + 15, top() + 359, ACCENT, false);
+                    g.drawString(font, "Echo: " + precipitationName(s.precipitation()) + " · " + Math.round(s.precipitationIntensity() * 100)
+                        + " % · Zeit: " + (radarOffset == 0 ? "aktuell" : "-" + radarOffset * 10 + " s"), left() + 15, top() + 317, MUTED, false);
                     g.drawString(font, "Legende: Regen/Graupel grün · Schnee blau · Starkecho orange", left() + 15, top() + 331, MUTED, false);
                     g.drawString(font, "Reichweite: " + (radarZoom == 0 ? "nah" : radarZoom == 1 ? "mittel" : "weit")
-                        + " · Windversatz schematisch", left() + 15, top() + 345, MUTED, false);
+                        + " · Verlauf: " + ClientWeatherData.historySize() + " Messungen", left() + 15, top() + 345, MUTED, false);
                 }
             }
             super.render(g, mx, my, partial);
