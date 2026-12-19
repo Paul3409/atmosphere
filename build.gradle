@@ -28,5 +28,30 @@ tasks.withType(ProcessResources).configureEach {
     inputs.properties replaceProperties
     filesMatching(['META-INF/neoforge.mods.toml']) { expand replaceProperties }
 }
+tasks.register('verifyModJar') {
+    group = 'verification'
+    description = 'Checks the packaged mod metadata for unresolved Gradle placeholders.'
+    dependsOn tasks.named('jar')
+    doLast {
+        def archive = tasks.named('jar').get().archiveFile.get().asFile
+        def metadata = new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            def entry = zip.getEntry('META-INF/neoforge.mods.toml')
+            if (entry == null) {
+                throw new GradleException("Missing META-INF/neoforge.mods.toml in ${archive.name}")
+            }
+            zip.getInputStream(entry).getText('UTF-8')
+        }
+        if (metadata =~ /\$\{[^}]+\}/) {
+            throw new GradleException("Unresolved placeholder in packaged neoforge.mods.toml:\n${metadata}")
+        }
+        if (!(metadata =~ /(?m)^modId="atmosphere"$/)) {
+            throw new GradleException("Unexpected or missing modId in packaged metadata:\n${metadata}")
+        }
+        if (!(metadata =~ /(?m)^version="0\.1\.0-dev"$/)) {
+            throw new GradleException("Unexpected or missing mod version in packaged metadata:\n${metadata}")
+        }
+        logger.lifecycle("Verified packaged mod metadata in ${archive.name}")
+    }
+}
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.withType(Test).configureEach { useJUnitPlatform() }
