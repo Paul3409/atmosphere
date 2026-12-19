@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 /** Server-authoritative weather snapshot sent to the local client for the HUD screens. */
 public record WeatherSyncPayload(long gameTime, double pressure, double clouds, double humidity,
         double temperature, double wind, double gust, int controlMode, int direction, int pressureSystem,
-        int front, int airMass, int precipitation, double intensity, double dailyMinimum, double dailyMaximum, int[] radarEcho) implements CustomPacketPayload {
+        int front, int airMass, int precipitation, double intensity, double dailyMinimum, double dailyMaximum, long updateSequence, int[] radarEcho) implements CustomPacketPayload {
     public static final Type<WeatherSyncPayload> TYPE =
         new Type<>(ResourceLocation.fromNamespaceAndPath(Atmosphere.MOD_ID, "weather_sync"));
 
@@ -30,11 +30,12 @@ public record WeatherSyncPayload(long gameTime, double pressure, double clouds, 
             buf.writeDouble(p.intensity);
             buf.writeDouble(p.dailyMinimum);
             buf.writeDouble(p.dailyMaximum);
+            buf.writeLong(p.updateSequence);
             for (int echo : p.radarEcho) buf.writeInt(echo);
         },
         buf -> new WeatherSyncPayload(buf.readLong(), buf.readDouble(), buf.readDouble(),
             buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readInt(),
-            buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), readRadarEcho(buf))
+            buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readLong(), readRadarEcho(buf))
     );
 
     private static int[] readRadarEcho(ByteBuf buf) {
@@ -44,11 +45,11 @@ public record WeatherSyncPayload(long gameTime, double pressure, double clouds, 
     }
 
     public static WeatherSyncPayload from(WeatherState s, int controlMode, double dailyMinimum,
-            double dailyMaximum, long worldSeed) {
+            double dailyMaximum, long worldSeed, long updateSequence) {
         return new WeatherSyncPayload(s.gameTime(), s.pressureHpa(), s.cloudiness(),
             s.relativeHumidity(), s.temperatureCelsius(), s.windSpeedKmh(), s.windGustKmh(), controlMode,
             s.windDirection().ordinal(), s.pressureSystem().ordinal(), s.frontType().ordinal(),
-            s.airMass().ordinal(), s.precipitation().ordinal(), s.precipitationIntensity(), dailyMinimum, dailyMaximum, WeatherRadarModel.generate(s, worldSeed));
+            s.airMass().ordinal(), s.precipitation().ordinal(), s.precipitationIntensity(), dailyMinimum, dailyMaximum, updateSequence, WeatherRadarModel.generate(s, worldSeed, updateSequence));
     }
 
     public WeatherState toState() {
