@@ -222,7 +222,7 @@ public final class WeatherScreens {
             else {
                 // Synthetic storm-cell model: a spatialized display of the current global
                 // simulation state, not measured block-by-block precipitation.
-                int cellSize = 9;
+                int cellSize = 3 + radarZoom * 3;
                 double strength = s.precipitationIntensity();
                 double cloudCover = s.cloudiness();
                 double driftX = s.windDirection().x() * Math.min(2.5, s.windSpeedKmh() / 35.0);
