@@ -18,6 +18,7 @@ public final class WeatherScreens {
     public static boolean celsius = true;
     public static boolean showRadarLabels = true;
     public static boolean showDetails = true;
+    public static int radarZoom = 2;
     private static final int PANEL = 0xF014202B;
     private static final int PANEL_ALT = 0xFF1D2D3A;
     private static final int TEXT = 0xFFF1F6F8;
@@ -35,12 +36,12 @@ public final class WeatherScreens {
         protected AtmosphereScreen(String title) { super(Component.literal(title)); }
         protected int left() { return Math.max(12, width / 2 - Math.min(230, (width - 24) / 2)); }
         protected int right() { return Math.min(width - 12, width / 2 + Math.min(230, (width - 24) / 2)); }
-        protected int top() { return Math.max(12, height / 2 - 170); }
+        protected int top() { return Math.max(12, height / 2 - 195); }
         protected int panelWidth() { return right() - left(); }
         protected void shell(GuiGraphics g, String heading, String subtitle, String tab) {
             g.fill(0, 0, width, height, 0xB8071018);
             int l = left(), t = top(), r = right();
-            g.fill(l, t, r, Math.min(height - 12, t + 340), PANEL);
+            g.fill(l, t, r, Math.min(height - 12, t + 390), PANEL);
             g.fill(l, t, r, t + 3, ACCENT);
             g.fill(l, t + 43, r, t + 44, 0xFF344B59);
             g.drawString(font, "ATMOSPHERE  /  " + tab, l + 15, t + 10, ACCENT, false);
@@ -48,7 +49,7 @@ public final class WeatherScreens {
             g.drawString(font, subtitle, l + 15, t + 52, MUTED, false);
         }
         protected void navButtons() {
-            int y = Math.min(height - 32, top() + 308), x = left() + 14;
+            int y = Math.min(height - 32, top() + 358), x = left() + 14;
             addRenderableWidget(Button.builder(Component.literal("M · Einstellungen"), b -> openSettings()).bounds(x, y, 112, 20).build());
             addRenderableWidget(Button.builder(Component.literal("H · Wetterlage"), b -> openInfo()).bounds(x + 118, y, 104, 20).build());
             addRenderableWidget(Button.builder(Component.literal("R · Radar"), b -> openRadar()).bounds(x + 228, y, 82, 20).build());
@@ -113,6 +114,11 @@ public final class WeatherScreens {
             g.drawString(font, "Alle Temperaturwerte in H und R folgen dieser Einheit.", x, y + 13, MUTED, false);
             g.drawString(font, "Radar", x, y + 41, TEXT, false);
             g.drawString(font, "Beschriftungen und Messwertdetails lassen sich getrennt schalten.", x, y + 54, MUTED, false);
+            g.drawString(font, "WETTERSTEUERUNG", x, y + 82, TEXT, false);
+            g.drawString(font, "Aktiv: " + switch (ClientWeatherData.controlMode()) {
+                case 0 -> "Klar"; case 1 -> "Bewölkt"; case 2 -> "Regen";
+                case 3 -> "Schnee"; case 4 -> "Sturm"; default -> "Natürlich";
+            } + " · Übergänge erfolgen schrittweise.", x, y + 95, MUTED, false);
             super.render(g, mx, my, partial);
         }
     }
@@ -199,7 +205,10 @@ public final class WeatherScreens {
                 if (showRadarLabels) {
                     g.drawString(font, s.pressureSystem() + " · " + s.frontType(), left() + 15, top() + 76, TEXT, false);
                     g.drawString(font, "Wind " + directionName(s.windDirection()) + " / " + Math.round(s.windSpeedKmh()) + " km/h", left() + 15, top() + 205, MUTED, false);
-                    g.drawString(font, "Echo: " + precipitationName(s.precipitation()) + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 217, MUTED, false);
+                    g.drawString(font, "Echo: " + precipitationName(s.precipitation()) + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 317, MUTED, false);
+                    g.drawString(font, "Legende: Regen/Graupel grün · Schnee blau · Starkecho orange", left() + 15, top() + 331, MUTED, false);
+                    g.drawString(font, "Reichweite: " + (radarZoom == 0 ? "nah" : radarZoom == 1 ? "mittel" : "weit")
+                        + " · Windversatz schematisch", left() + 15, top() + 345, MUTED, false);
                 }
             }
             super.render(g, mx, my, partial);
