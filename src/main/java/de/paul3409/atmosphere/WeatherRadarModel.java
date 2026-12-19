@@ -11,12 +11,12 @@ public final class WeatherRadarModel {
 
     private WeatherRadarModel() {}
 
-    public static int[] generate(WeatherState weather, long worldSeed) {
+    public static int[] generate(WeatherState weather, long worldSeed, long updateSequence) {
         int[] field = new int[CELL_COUNT];
         if (weather.precipitation() == WeatherState.Precipitation.NONE
                 || weather.precipitationIntensity() <= 0.01) return field;
 
-        double time = weather.gameTime() / 200.0;
+        double time = updateSequence;
         double driftX = weather.windDirection().x() * Math.min(0.018, weather.windSpeedKmh() / 9000.0);
         double driftZ = weather.windDirection().z() * Math.min(0.018, weather.windSpeedKmh() / 9000.0);
         double base = weather.precipitationIntensity();
