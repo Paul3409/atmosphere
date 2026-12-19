@@ -14,19 +14,19 @@ public final class ClientWeatherData {
     private static double dailyMinimum;
     private static double dailyMaximum;
 
-    private record Snapshot(WeatherState state, int[] radarEcho) {}
+    private record Snapshot(WeatherState state, long sequence, int[] radarEcho) {}
 
     private ClientWeatherData() {}
 
-    public static void accept(WeatherState state, int mode, double min, double max, int[] echo) {
+    public static void accept(WeatherState state, int mode, double min, double max, long sequence, int[] echo) {
         latest = state;
         controlMode = mode >= -1 && mode <= 4 ? mode : -1;
         dailyMinimum = min;
         dailyMaximum = max;
         int[] safeEcho = new int[WeatherRadarModel.CELL_COUNT];
         if (echo != null) System.arraycopy(echo, 0, safeEcho, 0, Math.min(echo.length, safeEcho.length));
-        if (HISTORY.isEmpty() || HISTORY.peekLast().state().gameTime() != state.gameTime()) {
-            HISTORY.addLast(new Snapshot(state, safeEcho));
+        if (HISTORY.isEmpty() || HISTORY.peekLast().sequence() != sequence) {
+            HISTORY.addLast(new Snapshot(state, sequence, safeEcho));
             while (HISTORY.size() > HISTORY_LIMIT) HISTORY.removeFirst();
         } else {
             HISTORY.removeLast();
