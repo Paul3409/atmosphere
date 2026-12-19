@@ -130,6 +130,7 @@ public final class WeatherScreens {
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
             shell(g, "Aktuelle Wetterlage", "Messwerte aus der Atmosphere-Simulation · Aktualisierung ca. alle 10 s", "H / LIVE");
             WeatherState s = weather();
+            WeatherState prev = ClientWeatherData.previous();
             int x = left() + 15, y = top() + 76, gap = 8, w = (panelWidth() - 38) / 2;
             if (s == null) noData(g, x, y);
             else {
