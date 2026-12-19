@@ -32,4 +32,15 @@ class WeatherParticleMathTest {
         assertTrue(west < 0.0);
         assertEquals(0.0, WeatherParticleMath.windDrift(36.0, WeatherState.WindDirection.NORTH.x()));
     }
+
+    @Test
+    void graupelAndHailFallFasterThanSnowAndRain() {
+        double snow = WeatherParticleMath.fallSpeed(WeatherState.Precipitation.SNOW, 0.8);
+        double rain = WeatherParticleMath.fallSpeed(WeatherState.Precipitation.RAIN, 0.8);
+        double graupel = WeatherParticleMath.fallSpeed(WeatherState.Precipitation.GRAUPEL, 0.8);
+        double hail = WeatherParticleMath.fallSpeed(WeatherState.Precipitation.HAIL, 0.8);
+        assertTrue(snow < graupel);
+        assertTrue(graupel < rain);
+        assertTrue(rain < hail);
+    }
 }
