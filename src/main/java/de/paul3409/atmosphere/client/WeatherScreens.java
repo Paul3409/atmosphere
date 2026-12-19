@@ -35,12 +35,12 @@ public final class WeatherScreens {
         protected AtmosphereScreen(String title) { super(Component.literal(title)); }
         protected int left() { return Math.max(12, width / 2 - Math.min(230, (width - 24) / 2)); }
         protected int right() { return Math.min(width - 12, width / 2 + Math.min(230, (width - 24) / 2)); }
-        protected int top() { return Math.max(12, height / 2 - 132); }
+        protected int top() { return Math.max(12, height / 2 - 155); }
         protected int panelWidth() { return right() - left(); }
         protected void shell(GuiGraphics g, String heading, String subtitle, String tab) {
             g.fill(0, 0, width, height, 0xB8071018);
             int l = left(), t = top(), r = right();
-            g.fill(l, t, r, Math.min(height - 12, t + 264), PANEL);
+            g.fill(l, t, r, Math.min(height - 12, t + 310), PANEL);
             g.fill(l, t, r, t + 3, ACCENT);
             g.fill(l, t + 43, r, t + 44, 0xFF344B59);
             g.drawString(font, "ATMOSPHERE  /  " + tab, l + 15, t + 10, ACCENT, false);
@@ -48,13 +48,23 @@ public final class WeatherScreens {
             g.drawString(font, subtitle, l + 15, t + 52, MUTED, false);
         }
         protected void navButtons() {
-            int y = Math.min(height - 32, top() + 232), x = left() + 14;
+            int y = Math.min(height - 32, top() + 278), x = left() + 14;
             addRenderableWidget(Button.builder(Component.literal("M · Einstellungen"), b -> openSettings()).bounds(x, y, 112, 20).build());
             addRenderableWidget(Button.builder(Component.literal("H · Wetterlage"), b -> openInfo()).bounds(x + 118, y, 104, 20).build());
             addRenderableWidget(Button.builder(Component.literal("R · Radar"), b -> openRadar()).bounds(x + 228, y, 82, 20).build());
             addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose()).bounds(right() - 34, y, 20, 20).build());
         }
         protected WeatherState weather() { return ClientWeatherData.latest(); }
+        protected String directionName(WeatherState.WindDirection d) { return switch (d) {
+            case NORTH -> "Nord"; case NORTH_EAST -> "Nordost"; case EAST -> "Ost"; case SOUTH_EAST -> "Südost";
+            case SOUTH -> "Süd"; case SOUTH_WEST -> "Südwest"; case WEST -> "West"; case NORTH_WEST -> "Nordwest";
+        }; }
+        protected String gustName(WeatherState.GustCategory c) { return switch (c) {
+            case NORMAL -> "normal"; case STRONG -> "stark"; case STORM_FORCE -> "orkanartige Böen"; case HURRICANE_FORCE -> "Orkanböen";
+        }; }
+        protected String pressureName(WeatherState.PressureSystem p) { return switch (p) { case HIGH -> "Hochdruck"; case NEUTRAL -> "ausgeglichen"; case LOW -> "Tiefdruck"; }; }
+        protected String frontName(WeatherState.FrontType f) { return switch (f) { case NONE -> "keine"; case WARM -> "Warmfront"; case COLD -> "Kaltfront"; case OCCLUDED -> "Okklusion"; }; }
+        protected String airMassName(WeatherState.AirMass a) { return switch (a) { case ARCTIC -> "arktisch"; case POLAR -> "polar"; case TEMPERATE -> "gemäßigt"; case SUBTROPICAL -> "subtropisch"; }; }
         protected String fmt(double v, String unit) { return String.format(Locale.GERMANY, "%.1f%s", v, unit); }
         protected String temperature(double c) { return fmt(celsius ? c : c * 9 / 5 + 32, celsius ? " °C" : " °F"); }
         protected void metric(GuiGraphics g, int x, int y, int w, String label, String value, int color) {
@@ -129,9 +139,10 @@ public final class WeatherScreens {
                 metric(g, x + w + gap, y, w, "BÖEN", fmt(s.windGustKmh(), " km/h"), s.windGustKmh() >= 90 ? WARN : TEXT);
                 y += 42;
                 if (showDetails) {
-                    g.drawString(font, "Windrichtung: " + s.windDirection() + "     Böenstufe: " + s.gustCategory(), x + 2, y + 2, MUTED, false);
-                    g.drawString(font, "Drucksystem: " + s.pressureSystem() + "     Front: " + s.frontType(), x + 2, y + 16, MUTED, false);
-                    g.drawString(font, "Luftmasse: " + s.airMass() + "     Intensität: " + fmt(s.precipitationIntensity() * 100, " %"), x + 2, y + 30, MUTED, false);
+                    g.drawString(font, "Wind: " + directionName(s.windDirection()) + " · Böen: " + gustName(s.gustCategory()), x + 2, y + 2, MUTED, false);
+                    g.drawString(font, "Druck: " + pressureName(s.pressureSystem()) + " · Front: " + frontName(s.frontType()), x + 2, y + 16, MUTED, false);
+                    g.drawString(font, "Luftmasse: " + airMassName(s.airMass()) + " · Niederschlagsintensität: " + fmt(s.precipitationIntensity() * 100, " %"), x + 2, y + 30, MUTED, false);
+                    g.drawString(font, "Minecraft-Zeit: Tag " + (s.gameTime() / 24000L + 1) + " · " + String.format(Locale.ROOT, "%02d:%02d", (s.gameTime() % 24000L) * 24 / 24000, ((s.gameTime() % 1000L) * 60 / 1000)), x + 2, y + 44, MUTED, false);
                 }
             }
             super.render(g, mx, my, partial);
@@ -140,12 +151,13 @@ public final class WeatherScreens {
 
     private static final class RadarScreen extends AtmosphereScreen {
         RadarScreen() { super("Wetterradar"); }
+        private String precipitationName(WeatherState.Precipitation p) { return switch (p) { case NONE -> "kein Niederschlag"; case RAIN -> "Regen"; case SNOW -> "Schnee"; case GRAUPEL -> "Graupel"; case HAIL -> "Hagel"; }; }
         @Override protected void init() { navButtons(); }
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-            shell(g, "Lokales Wetterradar", "Schematische Visualisierung der simulierten Wetterlage – kein Echtzeit-Blockradar", "R / RADAR");
+            shell(g, "Lokales Wetterradar", "Modelliertes Niederschlagsfeld aus der aktuellen Wetterlage – keine Blockmessung", "R / RADAR");
             WeatherState s = weather();
-            int cx = left() + panelWidth() / 2, cy = top() + 151;
-            int radius = Math.min(76, Math.max(42, panelWidth() / 5));
+            int cx = left() + panelWidth() / 2, cy = top() + 169;
+            int radius = Math.min(82, Math.max(42, panelWidth() / 5));
             // Coordinate grid and range rings.
             for (int i = 1; i <= 4; i++) {
                 int r = radius * i / 4;
@@ -160,14 +172,25 @@ public final class WeatherScreens {
             g.drawString(font, "S", cx - 3, cy + radius + 8, MUTED, false);
             if (s == null) noData(g, left() + 16, top() + 77);
             else {
-                int cloud = (int)(12 + Math.max(0, Math.min(1, s.cloudiness())) * 42);
-                int precip = s.precipitation() == WeatherState.Precipitation.NONE ? 0x665F9BB8 : 0xAA56B6A8;
-                // Soft-edged pixel cells make intensity and cloud cover visible without claiming geographic precision.
-                for (int ring = 3; ring >= 0; ring--) {
-                    int r = cloud * (ring + 1) / 4;
-                    int alpha = Math.max(35, 115 - ring * 18);
-                    int color = (alpha << 24) | (precip & 0x00FFFFFF);
-                    g.fill(cx + 18 - r, cy - 24 - r / 2, cx + 18 + r, cy - 24 + r / 2, color);
+                // Synthetic storm-cell model: a spatialized display of the current global
+                // simulation state, not measured block-by-block precipitation.
+                int cellSize = 9;
+                double strength = s.precipitationIntensity();
+                double cloudCover = s.cloudiness();
+                double driftX = s.windDirection().x() * Math.min(2.5, s.windSpeedKmh() / 35.0);
+                double driftZ = s.windDirection().z() * Math.min(2.5, s.windSpeedKmh() / 35.0);
+                for (int gz = -5; gz <= 5; gz++) for (int gx = -5; gx <= 5; gx++) {
+                    double nx = (gx - driftX) / 3.2, nz = (gz - driftZ) / 2.5;
+                    double core = Math.exp(-(nx * nx + nz * nz) * 0.72);
+                    double coverage = cloudCover * (0.25 + 0.75 * core);
+                    double echo = strength * core;
+                    if (coverage < 0.16) continue;
+                    int alpha = (int)Math.max(28, Math.min(155, 28 + coverage * 65 + echo * 62));
+                    int rgb = s.precipitation() == WeatherState.Precipitation.SNOW ? 0x00A9D9F0
+                        : s.precipitation() == WeatherState.Precipitation.NONE ? 0x00658DA5 : 0x003FC49B;
+                    if (echo > 0.58) rgb = 0x00E8B45C;
+                    g.fill(cx + gx * cellSize - 3, cy + gz * cellSize - 3,
+                        cx + gx * cellSize + 3, cy + gz * cellSize + 3, (alpha << 24) | rgb);
                 }
                 int dx = (int)Math.round(s.windDirection().x() * Math.min(28, s.windSpeedKmh() / 3));
                 int dz = (int)Math.round(s.windDirection().z() * Math.min(28, s.windSpeedKmh() / 3));
@@ -175,8 +198,8 @@ public final class WeatherScreens {
                 g.fill(cx + dx / 2 - 1, cy + dz / 2 - 1, cx + dx / 2 + 2, cy + dz / 2 + 2, 0xFFFFD166);
                 if (showRadarLabels) {
                     g.drawString(font, s.pressureSystem() + " · " + s.frontType(), left() + 15, top() + 76, TEXT, false);
-                    g.drawString(font, "Wind " + s.windDirection() + " / " + Math.round(s.windSpeedKmh()) + " km/h", left() + 15, top() + 205, MUTED, false);
-                    g.drawString(font, "Niederschlag " + s.precipitation() + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 217, MUTED, false);
+                    g.drawString(font, "Wind " + directionName(s.windDirection()) + " / " + Math.round(s.windSpeedKmh()) + " km/h", left() + 15, top() + 205, MUTED, false);
+                    g.drawString(font, "Echo: " + precipitationName(s.precipitation()) + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 217, MUTED, false);
                 }
             }
             super.render(g, mx, my, partial);
