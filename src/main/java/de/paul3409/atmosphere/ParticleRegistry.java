@@ -9,11 +9,13 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ParticleRegistry {
     public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLE_TYPES =
         DeferredRegister.create(Registries.PARTICLE_TYPE, Atmosphere.MOD_ID);
-
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> RAIN =
         PARTICLE_TYPES.register("rain", () -> new SimpleParticleType(false));
     public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> SNOW =
         PARTICLE_TYPES.register("snow", () -> new SimpleParticleType(false));
-
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> GRAUPEL =
+        PARTICLE_TYPES.register("graupel", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> HAIL =
+        PARTICLE_TYPES.register("hail", () -> new SimpleParticleType(false));
     private ParticleRegistry() {}
 }
