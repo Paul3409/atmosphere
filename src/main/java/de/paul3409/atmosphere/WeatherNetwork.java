@@ -5,7 +5,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** Server-to-client weather snapshot synchronization for the local world. */
+/** Weather snapshot synchronization and local-world control requests. */
 public final class WeatherNetwork {
     private WeatherNetwork() {}
 
@@ -14,8 +14,10 @@ public final class WeatherNetwork {
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(WeatherControlPayload.TYPE, WeatherControlPayload.STREAM_CODEC,\n            (payload, context) -> context.enqueueWork(\n                () -> Atmosphere.applyWeatherControl(context.player(), payload.mode())));\n        event.registrar("1").playToClient(WeatherSyncPayload.TYPE,
-            WeatherSyncPayload.STREAM_CODEC,
+        event.registrar("1").playToServer(WeatherControlPayload.TYPE, WeatherControlPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(
+                () -> Atmosphere.applyWeatherControl(context.player(), payload.mode())));
+        event.registrar("1").playToClient(WeatherSyncPayload.TYPE, WeatherSyncPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(
                 () -> ClientWeatherData.accept(payload.toState())));
     }
