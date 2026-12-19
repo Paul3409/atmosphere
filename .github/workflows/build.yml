@@ -28,7 +28,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: atmosphere-dev-\${{ github.run_number }}
+          name: atmosphere-dev-${{ github.run_number }}
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
@@ -36,7 +36,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: atmosphere-test-reports-\${{ github.run_number }}
+          name: atmosphere-test-reports-${{ github.run_number }}
           path: build/reports/tests/test/
           if-no-files-found: ignore
           retention-days: 7
