@@ -83,6 +83,36 @@ class WeatherEngineTest {
             state.precipitation(), state.precipitationIntensity());
     }
 
+
+    @Test
+    void airMassAdvectionChangesTemperatureSmoothly() {
+        WeatherEngine engine = new WeatherEngine(24680L);
+        double previousTemperature = engine.current().temperatureCelsius();
+        double largestStep = 0.0;
+        for (int i = 0; i < 2_000; i++) {
+            WeatherState state = engine.update(i * 200L);
+            largestStep = Math.max(largestStep,
+                Math.abs(state.temperatureCelsius() - previousTemperature));
+            previousTemperature = state.temperatureCelsius();
+        }
+        assertTrue(largestStep < 2.0,
+            "continuous air-mass influence should avoid abrupt temperature jumps; largest step was " + largestStep);
+    }
+
+    @Test
+    void frontDirectionTracksAirMassAdvection() {
+        WeatherEngine engine = new WeatherEngine(86420L);
+        boolean sawWarm = false;
+        boolean sawCold = false;
+        for (int i = 0; i < 4_000; i++) {
+            WeatherState state = engine.update(i * 200L);
+            sawWarm |= state.frontType() == WeatherState.FrontType.WARM;
+            sawCold |= state.frontType() == WeatherState.FrontType.COLD;
+        }
+        assertTrue(sawWarm, "warming air-mass advection should produce warm fronts");
+        assertTrue(sawCold, "cooling air-mass advection should produce cold fronts");
+    }
+
     @Test
     void engineAlwaysProvidesSnapshot() {
         WeatherEngine engine = new WeatherEngine(7L);

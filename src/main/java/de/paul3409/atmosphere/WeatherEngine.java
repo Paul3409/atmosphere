@@ -47,12 +47,12 @@ public final class WeatherEngine {
         pressureHpa = approach(pressureHpa, pressureTarget, UPDATE_STEP_HPA);
 
         WeatherState.AirMass airMass = classifyAirMass(updateCount, worldSeed);
-        double airMassHumidity = switch (airMass) {
-            case ARCTIC -> -0.10;
-            case POLAR -> -0.03;
-            case TEMPERATE -> 0.02;
-            case SUBTROPICAL -> 0.12;
-        };
+        // The named air mass is a category; its physical influence blends continuously
+        // across boundaries so a front does not cause an artificial temperature jump.
+        double airMassBelt = airMassBelt(updateCount, worldSeed);
+        double previousAirMassBelt = airMassBelt(updateCount - 1, worldSeed);
+        double airMassTrend = airMassBelt - previousAirMassBelt;
+        double airMassHumidity = 0.02 + airMassBelt * 0.12;
         double humidityTarget = clamp(0.57 + (1013.0 - pressureHpa) * 0.014
             + airMassHumidity + noise * 0.12, 0.20, 0.99);
         humidity = approach(humidity, humidityTarget, UPDATE_STEP_FRACTION);
@@ -68,12 +68,7 @@ public final class WeatherEngine {
         windSpeedKmh = approach(windSpeedKmh, windTarget, 0.35);
         if (random.nextDouble() < 0.22) windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
         double gust = Math.min(140.0, windSpeedKmh + 2.0 + random.nextDouble() * 8.0);
-        double airMassTemperature = switch (airMass) {
-            case ARCTIC -> -13.0;
-            case POLAR -> -6.0;
-            case TEMPERATE -> 0.0;
-            case SUBTROPICAL -> 8.0;
-        };
+        double airMassTemperature = airMassBelt * 10.0;
         double temperature = 9.0 + seasonalCycle + dailyCycle + airMassTemperature
             - cloudiness * 1.4 - (humidity > 0.85 ? 1.0 : 0.0);
 
@@ -81,7 +76,7 @@ public final class WeatherEngine {
             ? WeatherState.PressureSystem.LOW
             : pressureHpa >= 1019.0 ? WeatherState.PressureSystem.HIGH
             : WeatherState.PressureSystem.NEUTRAL;
-        WeatherState.FrontType frontType = classifyFront(waveTrend, pressureSystem, cloudiness);
+        WeatherState.FrontType frontType = classifyFront(airMassTrend, waveTrend, pressureSystem, cloudiness);
 
         WeatherState.Precipitation precipitation = WeatherState.Precipitation.NONE;
         double intensity = 0.0;
@@ -109,21 +104,28 @@ public final class WeatherEngine {
         return latest;
     }
 
-    private static WeatherState.AirMass classifyAirMass(long updateCount, long seed) {
+    private static double airMassBelt(long updateCount, long seed) {
         double phaseOffset = new Random(seed ^ 0x4149524D415353L).nextDouble() * Math.PI * 2.0;
-        double belt = Math.sin(updateCount / 210.0 + phaseOffset);
+        return Math.sin(updateCount / 210.0 + phaseOffset);
+    }
+
+    private static WeatherState.AirMass classifyAirMass(long updateCount, long seed) {
+        double belt = airMassBelt(updateCount, seed);
         if (belt < -0.58) return WeatherState.AirMass.ARCTIC;
         if (belt < -0.08) return WeatherState.AirMass.POLAR;
         if (belt < 0.55) return WeatherState.AirMass.TEMPERATE;
         return WeatherState.AirMass.SUBTROPICAL;
     }
 
-    private static WeatherState.FrontType classifyFront(double waveTrend,
+    private static WeatherState.FrontType classifyFront(double airMassTrend, double waveTrend,
             WeatherState.PressureSystem system, double cloudiness) {
         if (system == WeatherState.PressureSystem.LOW && cloudiness >= 0.82
-            && Math.abs(waveTrend) < 0.012) return WeatherState.FrontType.OCCLUDED;
-        if (waveTrend > 0.018) return WeatherState.FrontType.WARM;
-        if (waveTrend < -0.018) return WeatherState.FrontType.COLD;
+            && Math.abs(airMassTrend) < 0.0015 && Math.abs(waveTrend) < 0.012) {
+            return WeatherState.FrontType.OCCLUDED;
+        }
+        // A warming air-mass advection signals a warm front; cooling advection a cold front.
+        if (airMassTrend > 0.0015) return WeatherState.FrontType.WARM;
+        if (airMassTrend < -0.0015) return WeatherState.FrontType.COLD;
         return WeatherState.FrontType.NONE;
     }
 
