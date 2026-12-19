@@ -13,30 +13,20 @@ public record WeatherState(
     Precipitation precipitation,
     double precipitationIntensity
 ) {
-    public enum Precipitation { NONE, RAIN, SNOW }
+    public enum Precipitation { NONE, RAIN, SNOW, GRAUPEL, HAIL }
 
     /** Eight-point compass rose with Minecraft world-axis vectors. */
     public enum WindDirection {
-        NORTH(0.0, -1.0),
-        NORTH_EAST(Math.sqrt(0.5), -Math.sqrt(0.5)),
-        EAST(1.0, 0.0),
-        SOUTH_EAST(Math.sqrt(0.5), Math.sqrt(0.5)),
-        SOUTH(0.0, 1.0),
-        SOUTH_WEST(-Math.sqrt(0.5), Math.sqrt(0.5)),
-        WEST(-1.0, 0.0),
-        NORTH_WEST(-Math.sqrt(0.5), -Math.sqrt(0.5));
+        NORTH(0.0, -1.0), NORTH_EAST(Math.sqrt(0.5), -Math.sqrt(0.5)),
+        EAST(1.0, 0.0), SOUTH_EAST(Math.sqrt(0.5), Math.sqrt(0.5)),
+        SOUTH(0.0, 1.0), SOUTH_WEST(-Math.sqrt(0.5), Math.sqrt(0.5)),
+        WEST(-1.0, 0.0), NORTH_WEST(-Math.sqrt(0.5), -Math.sqrt(0.5));
 
         private final double x;
         private final double z;
-
-        WindDirection(double x, double z) {
-            this.x = x;
-            this.z = z;
-        }
-
+        WindDirection(double x, double z) { this.x = x; this.z = z; }
         public double x() { return x; }
         public double z() { return z; }
-
         public WindDirection rotate(int steps) {
             WindDirection[] directions = values();
             return directions[Math.floorMod(ordinal() + steps, directions.length)];
