@@ -52,6 +52,7 @@ public final class Atmosphere {
         if (event.getServer().getTickCount() % 200 == 0) {
             WeatherState state = weatherEngine.update(overworld.getDayTime());
             worldData.setState(state, weatherEngine.updateCount());
+            worldData.updateDailyExtremes(state);
             if (weatherEngine.shouldLogStatus()) {
                 LOGGER.info("Atmosphere: pressure={} hPa ({}), front={}, airMass={}, clouds={}%, humidity={}%, temperature={} °C (feels like {} °C), wind={} km/h, gusts={} km/h ({}) from {}, precipitation={}",
                     Math.round(state.pressureHpa()), state.pressureSystem(), state.frontType(), state.airMass(),
@@ -63,7 +64,7 @@ public final class Atmosphere {
         }
         if (event.getServer().getTickCount() % 20 == 0 && worldData != null) {
             for (ServerPlayer player : overworld.players()) {
-                WeatherNetwork.send(player, worldData.state());
+                WeatherNetwork.send(player, worldData.state(), worldData.dailyMinimum(), worldData.dailyMaximum());
             }
         }
         if (event.getServer().getTickCount() % 4 == 0 && worldData != null) {
