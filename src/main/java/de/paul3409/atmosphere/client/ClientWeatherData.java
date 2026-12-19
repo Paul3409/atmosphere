@@ -63,7 +63,7 @@ public final class ClientWeatherData {
         return new int[WeatherRadarModel.CELL_COUNT];
     }
 
-    public static WeatherState previous() { return weatherAt(1); }
+    public static WeatherState previous() { return HISTORY.size() < 2 ? null : weatherAt(1); }
 
     public static String trend(double current, double previous, String unit) {
         double delta = current - previous;
