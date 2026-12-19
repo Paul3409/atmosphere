@@ -74,4 +74,28 @@ class SeasonCalendarTest {
         double afterWrap = calendar.seasonalTemperatureOffset(48);
         assertTrue(Math.abs(afterWrap - beforeWrap) < 2.0);
     }
+    @Test
+    void combinedSeasonalTemperatureCurveHasNoLargeDailyJumps() {
+        for (int yearLength : new int[] {24, 48, 72, 96, 120, 4000}) {
+            SeasonCalendar calendar = new SeasonCalendar(yearLength);
+            for (int day = 0; day < yearLength; day++) {
+                double today = calendar.seasonalTemperatureOffset(day)
+                    + calendar.seasonalPhaseTemperatureOffset(day);
+                double tomorrow = calendar.seasonalTemperatureOffset(day + 1L)
+                    + calendar.seasonalPhaseTemperatureOffset(day + 1L);
+                assertTrue(Math.abs(tomorrow - today) < 5.0,
+                    "Unexpected seasonal temperature jump for year length " + yearLength
+                        + " at day " + day);
+            }
+        }
+    }
+
+    @Test
+    void phaseCurveIsContinuousAcrossYearBoundary() {
+        SeasonCalendar calendar = new SeasonCalendar(48);
+        double lastDay = calendar.seasonalPhaseTemperatureOffset(47);
+        double firstDay = calendar.seasonalPhaseTemperatureOffset(48);
+        assertTrue(Math.abs(firstDay - lastDay) < 0.5);
+    }
+
 }
