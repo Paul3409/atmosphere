@@ -93,11 +93,17 @@ public final class WeatherSimulation {
     private static CloudType classifyCloud(double cover, double humidity, double instability,
                                            double pressure, double temperature) {
         if (cover < 0.10) return humidity < 0.40 ? CloudType.NONE : CloudType.CIRRUS;
-        if (cover < 0.24) return CloudType.CIRROSTRATUS;
-        if (cover < 0.42) return pressure < 1008.0 ? CloudType.ALTOSTRATUS : CloudType.CIRROSTRATUS;
-        if (instability > 1.12 && cover > 0.88) return CloudType.ANVIL;
-        if (instability > 0.88 && cover > 0.72) return CloudType.CUMULONIMBUS;
-        if (instability > 0.63 && cover > 0.58) return CloudType.TOWERING_CUMULUS;
+        if (cover < 0.24) return humidity < 0.58 ? CloudType.CIRRUS : CloudType.CIRROSTRATUS;
+        if (instability > 1.12 && cover > 0.84) return CloudType.ANVIL;
+        if (instability > 0.82 && cover > 0.66) return CloudType.CUMULONIMBUS;
+        if (humidity > 0.78 && pressure < 1008.0 && instability < 0.72 && cover > 0.58) {
+            return CloudType.NIMBOSTRATUS;
+        }
+        if (cover < 0.42) {
+            if (pressure < 1008.0) return CloudType.ALTOSTRATUS;
+            return cover > 0.30 ? CloudType.ALTOCUMULUS : CloudType.CIRROSTRATUS;
+        }
+        if (instability > 0.63 && cover > 0.54) return CloudType.TOWERING_CUMULUS;
         if (cover > 0.88 && instability < 0.38) return CloudType.STRATUS;
         if (cover > 0.68) return CloudType.STRATOCUMULUS;
         if (temperature < -10.0 && cover > 0.5) return CloudType.ALTOSTRATUS;

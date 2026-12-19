@@ -14,12 +14,16 @@ public final class AtmosphereClientState {
     public static boolean hudVisible = true;
     public static boolean precipitationEnabled = true;
     public static boolean customCloudsEnabled = true;
-    /** 1 = low, 2 = medium, 3 = high. */
-    public static int particleDensity = 2;
-    /** 1 = low, 2 = medium, 3 = high. */
+    public static boolean cloudShadingEnabled = true;
+
+    /** Cloud detail: 1 low, 2 medium, 3 high, 4 ultra. */
     public static int cloudQuality = 2;
+    /** Atmospheric lightmap strength: 1 low, 2 medium, 3 high. */
+    public static int atmosphericLightingQuality = 2;
+    public static int particleDensity = 2;
 
     private static int overrideIndex;
+    private static WeatherSnapshot baseWeather;
     private static WeatherSnapshot current;
 
     private AtmosphereClientState() {}
@@ -29,8 +33,15 @@ public final class AtmosphereClientState {
     }
 
     public static void setCurrent(WeatherSnapshot snapshot) {
+        baseWeather = snapshot;
+        applyOverride();
+    }
+
+    private static void applyOverride() {
         WeatherType override = OVERRIDES[overrideIndex];
-        current = override == null ? snapshot : snapshot.withWeather(override);
+        current = baseWeather == null || override == null
+                ? baseWeather
+                : baseWeather.withWeather(override);
     }
 
     public static WeatherType manualWeather() {
@@ -39,6 +50,7 @@ public final class AtmosphereClientState {
 
     public static void cycleManualWeather() {
         overrideIndex = (overrideIndex + 1) % OVERRIDES.length;
+        applyOverride();
     }
 
     public static void toggleHud() {
@@ -53,12 +65,20 @@ public final class AtmosphereClientState {
         customCloudsEnabled = !customCloudsEnabled;
     }
 
+    public static void toggleCloudShading() {
+        cloudShadingEnabled = !cloudShadingEnabled;
+    }
+
     public static void cycleParticleDensity() {
         particleDensity = particleDensity % 3 + 1;
     }
 
     public static void cycleCloudQuality() {
-        cloudQuality = cloudQuality % 3 + 1;
+        cloudQuality = cloudQuality % 4 + 1;
+    }
+
+    public static void cycleAtmosphericLightingQuality() {
+        atmosphericLightingQuality = atmosphericLightingQuality % 3 + 1;
     }
 
     public static String densityLabel() {
@@ -71,6 +91,15 @@ public final class AtmosphereClientState {
 
     public static String cloudQualityLabel() {
         return switch (cloudQuality) {
+            case 1 -> "Low";
+            case 3 -> "High";
+            case 4 -> "Ultra";
+            default -> "Medium";
+        };
+    }
+
+    public static String atmosphericLightingLabel() {
+        return switch (atmosphericLightingQuality) {
             case 1 -> "Low";
             case 3 -> "High";
             default -> "Medium";

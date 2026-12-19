@@ -59,6 +59,7 @@ public final class AtmosphereClientEvents {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
         var cameraPosition = event.getCamera().getPosition();
+        AtmosphereSkyRenderer.render(minecraft.level, event.getPoseStack(), minecraft.level.getDayTime());
         AtmosphereCloudRenderer.render(minecraft.level, event.getRenderTick(), event.getPartialTick(),
                 event.getPoseStack(), cameraPosition.x, cameraPosition.y, cameraPosition.z);
     }

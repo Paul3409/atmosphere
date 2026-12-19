@@ -7,8 +7,12 @@ import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
-/** Keeps vanilla sky/fog but tells Forge not to render vanilla clouds or precipitation. */
+import de.paul3409.atmosphere.weather.WeatherSnapshot;
+import de.paul3409.atmosphere.weather.WeatherType;
+
+/** Keeps vanilla sky geometry but replaces its clouds and weather with Atmosphere effects. */
 public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
     public AtmosphereOverworldEffects() {
         super(192.0F, true, SkyType.NORMAL, false, false);
@@ -19,7 +23,6 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
                                 PoseStack poseStack, double camX, double camY, double camZ,
                                 Matrix4f projectionMatrix) {
         // AtmosphereCloudRenderer draws at RenderLevelStageEvent.Stage.AFTER_SKY.
-        // true prevents the vanilla cloud sheet from being rendered.
         return true;
     }
 
@@ -36,15 +39,70 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
 
     @Override
     public Vec3 getBrightnessDependentFogColor(Vec3 fogColor, float brightness) {
-        return fogColor.multiply(
-                brightness * 0.94 + 0.06,
-                brightness * 0.94 + 0.06,
-                brightness * 0.91 + 0.09
+        WeatherSnapshot weather = AtmosphereClientState.current();
+        float darkness = weather == null ? 0.0F : weatherDarkness(weather.weather());
+        double dim = 1.0 - darkness * 0.58;
+        double sun = brightness * 0.94 + 0.06;
+        return new Vec3(
+                fogColor.x * sun * dim,
+                fogColor.y * sun * dim * (1.0 - darkness * 0.035),
+                fogColor.z * sun * dim * (1.0 - darkness * 0.07)
         );
     }
 
     @Override
+    public void adjustLightmapColors(ClientLevel level, float partialTicks,
+                                     float skyDarken, float blockLightRedFlicker,
+                                     float skyLight, int pixelX, int pixelY, Vector3f colors) {
+        WeatherSnapshot weather = AtmosphereClientState.current();
+        if (weather == null) return;
+
+        float weatherDarkness = weatherDarkness(weather.weather());
+        float cloudShade = AtmosphereClientState.cloudShadingEnabled
+                ? (float) weather.cloudCover() * 0.28F
+                : 0.0F;
+
+        float quality = switch (AtmosphereClientState.atmosphericLightingQuality) {
+            case 1 -> 0.48F;
+            case 3 -> 1.0F;
+            default -> 0.74F;
+        };
+
+        // Only attenuate the sky component. Block-emitted light remains readable.
+        float skyAmount = clamp(skyLight, 0.0F, 1.0F);
+        float attenuation = clamp((weatherDarkness * 0.62F + cloudShade) * quality * skyAmount,
+                0.0F, 0.68F);
+        float red = 1.0F - attenuation;
+        float green = 1.0F - attenuation * 0.97F;
+        float blue = 1.0F - attenuation * 0.91F;
+        colors.mul(red, green, blue);
+    }
+
+    @Override
     public boolean isFoggyAt(int x, int y) {
-        return false;
+        WeatherSnapshot weather = AtmosphereClientState.current();
+        return weather != null
+                && weather.weather().isConvective()
+                && weather.cloudCover() > 0.88
+                && y < 150;
+    }
+
+    public static float weatherDarkness(WeatherType weather) {
+        return switch (weather) {
+            case CLEAR -> 0.0F;
+            case CLOUDY -> 0.08F;
+            case OVERCAST -> 0.22F;
+            case RAIN -> 0.34F;
+            case SHOWERS -> 0.30F;
+            case SNOW -> 0.16F;
+            case SLEET -> 0.30F;
+            case HAIL -> 0.46F;
+            case THUNDERSTORM -> 0.56F;
+            case SUPERCELL -> 0.66F;
+        };
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 }

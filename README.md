@@ -1,18 +1,18 @@
-# Atmosphere 0.3.0 — Forge 1.21.1
+# Atmosphere 0.4.0 — Forge 1.21.1
 
-Atmosphere is an evolving regional weather overhaul for **Minecraft 1.21.1 on Forge only**. It requires Java 21 and Forge 52.1.22 or newer in the 52.1.x line.
+Atmosphere is a regional weather and custom cloud overhaul for **Minecraft 1.21.1 on Forge only**. It requires Java 21 and Forge 52.1.22 or newer in the 52.1.x line.
 
-## 0.3 atmosphere update
+## 0.4 cloud and dynamic atmosphere update
 
-- Replaces the Overworld dimension effects with Atmosphere effects.
-- **Suppresses vanilla cloud rendering** and draws Atmosphere's own cloud field instead.
-- 3D cloud meshes with multiple puffs and cloud-family-specific silhouettes.
-- Cirrus/cirrostratus streaks, layered stratus and altostratus, stratocumulus, cumulus, towering cumulus, cumulonimbus towers and anvil structures.
-- Cloud formations have bounded wind-driven sway and remain anchored to their local world region; cloud fields refresh as the player travels and as weather evolves.
-- Cloud shade and opacity respond to cloud cover and storm conditions.
-- Lightning bolt particle chains, screen flashes and delayed thunder audio for convective weather.
-- Custom precipitation particles remain in use; the vanilla rain/snow render pass is suppressed to avoid double-rendering.
-- Cloud visibility and cloud detail controls added to the settings menu.
+- Replaces repeated smooth capsule meshes with noise-displaced 3D cloud formations.
+- Distinct formations for cirrus, cirrostratus, altocumulus, altostratus, stratus, stratocumulus, nimbostratus, cumulus, towering cumulus, cumulonimbus and anvil clouds.
+- Convective formations use stacked vertical towers and broad anvil tops; layered clouds use wide, flattened connected sheets.
+- Multi-scale surface displacement, irregular lobe sizes, flattened cloud bases and top/bottom shading.
+- New weather-tinted sky dome drawn between the sky and terrain passes. Storms and heavy precipitation darken the sky without reintroducing vanilla clouds.
+- Forge lightmap adjustment reduces sky illumination during overcast, rain, hail and thunderstorms while preserving block-emitted light.
+- Weather-dependent fog tint and thick storm-horizon fog.
+- Manual weather presets now change cloud family, cloud cover, cloud growth and precipitation together. Thunderstorm and supercell presets no longer inherit a cirrostratus forecast.
+- Settings now include Low / Medium / High / Ultra cloud detail, cloud shading and Low / Medium / High atmospheric lighting.
 
 ## Controls
 
@@ -30,12 +30,14 @@ Requires JDK 21 and Gradle 8.8. From the project directory run:
 gradle build
 ```
 
-The mod JAR is written to `build/libs/atmosphere-0.3.0.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
+The mod JAR is written to `build/libs/atmosphere-0.4.0.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
 
-## Scope of this milestone
+## Rendering scope
 
-Atmosphere clouds now replace the vanilla Overworld cloud pass. The renderer creates translucent 3D cloud meshes from regional cloud data; it is a lightweight geometry renderer, **not yet a fully volumetric ray-marched atmosphere**. Cloud family selection and morphology are weather-driven approximations. The HUD reports how many regional cloud cells the renderer submitted so rendering failures are easier to diagnose. Cloud lighting, precipitation, lightning, sound and cloud movement are client-side.
+Clouds are now irregular, noise-sculpted 3D surface formations rather than the previous repeated ellipsoids. They use multiple displaced mesh layers and family-specific silhouettes. This milestone is **not yet a fully ray-marched volumetric shader**: light scattering, physically correct cloud self-shadowing and world-position cloud shadows remain future work.
 
-Manual weather overrides and graphics preferences are client-local. Weather does not yet change vanilla world rain state, block wetness, crop hydration or snow accumulation. Multiplayer synchronization, server-authoritative weather, advanced volumetric lighting/shadows, and physically simulated storm dynamics remain future work.
+The sky tint and sky-light dimming react to the local weather sample. Cloud shading is a broad regional approximation, not a directional shadow map that projects each individual cloud onto terrain. Weather and rendering remain client-side; vanilla world rain state, block wetness, crop hydration and snow accumulation are not modified. Multiplayer weather synchronization and server-authoritative weather remain future work.
+
+Vanilla Overworld clouds remain suppressed in all Atmosphere settings. Turning off Atmosphere clouds leaves no vanilla cloud fallback.
 
 No NeoForge dependencies, metadata, classes or build plugins are used.
