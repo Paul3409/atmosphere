@@ -92,6 +92,9 @@ public final class AtmosphereClientEvents {
                 (1.0 + density * 1.8) * weather.precipitation() * sizeScale));
         boolean virga = AtmosphereClientState.virgaEnabled
                 && (weather.relativeHumidity() < 0.82 || weather.precipitation() < 0.48);
+        // Keep wind drift available for both the residual splash and hail impact effects.
+        double windX = weather.windX() * 0.012;
+        double windZ = weather.windZ() * 0.012;
 
         for (int i = 0; i < amount; i++) {
             double spread = 22.0 + density * 2.5;

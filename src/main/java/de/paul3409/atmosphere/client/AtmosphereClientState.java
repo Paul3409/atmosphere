@@ -140,6 +140,10 @@ public final class AtmosphereClientState {
     public static void cycleLightningFrequency() { lightningFrequency = lightningFrequency % 5 + 1; }
     public static void cycleLightningBrightness() { lightningBrightness = lightningBrightness % 5 + 1; }
     public static void cycleThunderVolume() { thunderVolume = thunderVolume % 6; }
+    public static void cycleStormDarkness() { stormDarkness = stormDarkness % 5 + 1; }
+    public static void cycleWeatherTransitionSpeed() {
+        weatherTransitionSpeed = weatherTransitionSpeed % 5 + 1;
+    }
 
     public static int densityFor(WeatherType weather) {
         return switch (weather) {
