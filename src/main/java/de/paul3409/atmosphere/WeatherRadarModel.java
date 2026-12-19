@@ -25,9 +25,9 @@ public final class WeatherRadarModel {
             double phase = ((worldSeed >>> (cell * 11)) & 1023L) / 1023.0 * Math.PI * 2.0;
             double radius = 0.25 + cell * 0.12;
             double centerX = Math.sin(time * (0.035 + cell * 0.009) + phase) * radius
-                + driftX * time * 0.12;
+                + Math.sin(time * 0.006 + phase) * driftX * 2.0;
             double centerZ = Math.cos(time * (0.029 + cell * 0.007) + phase) * radius
-                + driftZ * time * 0.12;
+                + Math.cos(time * 0.005 + phase) * driftZ * 2.0;
             double cellStrength = base * (cell == 0 ? 1.0 : 0.72 - cell * 0.08);
             for (int z = 0; z < SIDE; z++) for (int x = 0; x < SIDE; x++) {
                 double nx = (x - 5) / 5.0 - centerX;
