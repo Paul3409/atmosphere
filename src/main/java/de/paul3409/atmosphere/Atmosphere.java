@@ -14,15 +14,24 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Atmosphere {
     public static final String MOD_ID = "atmosphere";
     public static final Logger LOGGER = LogUtils.getLogger();
+    private static Atmosphere instance;
     private WeatherEngine weatherEngine;
     private WeatherWorldData worldData;
     private long activeWorldSeed = Long.MIN_VALUE;
 
     public Atmosphere(net.neoforged.bus.api.IEventBus modEventBus) {
+        instance = this;
         ParticleRegistry.PARTICLE_TYPES.register(modEventBus);
         WeatherNetwork.register(modEventBus);
         NeoForge.EVENT_BUS.register(this);
         LOGGER.info("Atmosphere weather system initialized.");
+    }
+
+    /** Applies a GUI-selected preset to the authoritative local-world simulation. */
+    public static void applyWeatherControl(net.minecraft.world.entity.player.Player player, int mode) {
+        if (instance == null || !(player instanceof ServerPlayer serverPlayer)
+                || serverPlayer.serverLevel() != serverPlayer.getServer().overworld()) return;
+        if (instance.weatherEngine != null) instance.weatherEngine.setControlMode(mode);
     }
 
     @SubscribeEvent
