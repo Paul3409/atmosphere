@@ -34,7 +34,9 @@ public final class WeatherEngine {
         this.windSpeedKmh = savedState.windSpeedKmh();
         this.airMassTemperatureInfluence = savedState.temperatureCelsius()
             - (9.0 + 12.0 * Math.cos(2.0 * Math.PI * (Math.floorDiv(savedState.gameTime(), 24_000L) - 18.0) / 48.0)
-            + 5.0 * Math.cos(2.0 * Math.PI * (Math.floorMod(savedState.gameTime(), 24_000L) - 15_000.0) / 24_000.0));
+            + 5.0 * Math.cos(2.0 * Math.PI * (Math.floorMod(savedState.gameTime(), 24_000L) - 15_000.0) / 24_000.0)
+            - savedState.cloudiness() * 1.4
+            - (savedState.relativeHumidity() > 0.85 ? 1.0 : 0.0));
         this.windDirection = savedState.windDirection();
     }
 
