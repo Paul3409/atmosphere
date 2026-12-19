@@ -1,32 +1,41 @@
 package de.paul3409.atmosphere;
+
 import java.util.Random;
 
-/**
- * Initial coupled weather model. Pressure, humidity, cloud cover, precipitation
- * and wind evolve together. Fronts, air masses and regional pressure fields can
- * extend this model without changing the WeatherState contract.
- */
+/** Coupled weather model with deterministic, persistable simulation progress. */
 public final class WeatherEngine {
+    private static final long RANDOM_STEP = 0x9E3779B97F4A7C15L;
     private static final double UPDATE_STEP_HPA = 0.12;
     private static final double UPDATE_STEP_FRACTION = 0.08;
-    private final Random random;
+
+    private final long worldSeed;
     private long updateCount;
     private long lastLoggedUpdate = -1;
-    private double pressureHpa = 1013.0;
-    private double cloudiness = 0.35;
-    private double humidity = 0.55;
-    private double windSpeedKmh = 5.0;
-    private WeatherState latest = new WeatherState(
-        0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
-        WeatherState.Precipitation.NONE, 0.0);
+    private double pressureHpa;
+    private double cloudiness;
+    private double humidity;
+    private double windSpeedKmh;
+    private WeatherState latest;
 
     public WeatherEngine(long worldSeed) {
-        random = new Random(worldSeed ^ 0x41544D4F535048L);
+        this(worldSeed, new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
+            WeatherState.Precipitation.NONE, 0.0), 0L);
+    }
+
+    public WeatherEngine(long worldSeed, WeatherState savedState, long savedUpdateCount) {
+        this.worldSeed = worldSeed;
+        this.latest = savedState;
+        this.updateCount = Math.max(0L, savedUpdateCount);
+        this.pressureHpa = savedState.pressureHpa();
+        this.cloudiness = savedState.cloudiness();
+        this.humidity = savedState.relativeHumidity();
+        this.windSpeedKmh = savedState.windSpeedKmh();
     }
 
     /** Advances one simulation interval; called every 200 server ticks. */
     public WeatherState update(long gameTime) {
         updateCount++;
+        Random random = new Random(worldSeed ^ 0x41544D4F535048L ^ (updateCount * RANDOM_STEP));
         double noise = random.nextDouble() - 0.5;
         double synopticWave = Math.sin(updateCount / 55.0) + 0.32 * Math.sin(updateCount / 19.0);
         double pressureTarget = clamp(1013.0 - synopticWave * 8.5 + noise * 1.8, 985.0, 1040.0);
@@ -62,6 +71,7 @@ public final class WeatherEngine {
     }
 
     public WeatherState current() { return latest; }
+    public long updateCount() { return updateCount; }
 
     /** Limits diagnostic output to roughly once per in-game day. */
     public boolean shouldLogStatus() {
