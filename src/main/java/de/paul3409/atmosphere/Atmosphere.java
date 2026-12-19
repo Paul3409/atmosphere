@@ -8,11 +8,11 @@ import org.slf4j.LoggerFactory;
 @Mod(Atmosphere.MOD_ID)
 public final class Atmosphere {
     public static final String MOD_ID = "atmosphere";
-    public static final String MOD_VERSION = "1.1.2-alpha";
+    public static final String MOD_VERSION = "1.1.3-alpha";
     public static final Logger LOGGER = LoggerFactory.getLogger("Atmosphere");
 
     public Atmosphere() {
-        LOGGER.info("Atmosphere {} starting. World-anchored cloud rendering and local cloud controls are enabled.", MOD_VERSION);
+        LOGGER.info("Atmosphere {} starting. Camera-correct world-anchored clouds and local cloud controls are enabled.", MOD_VERSION);
         AtmosphereRuntime.initialize();
     }
 }

@@ -30,9 +30,10 @@ import java.util.Map;
 /**
  * Procedural world-anchored cloud field.
  *
- * AFTER_SKY uses the camera view matrix with an identity event PoseStack. Vertices
- * are converted to camera-relative coordinates before that view matrix is applied;
- * the cloud simulation remains anchored to absolute world coordinates.
+ * AFTER_SKY is fired before Minecraft pushes its camera matrix onto RenderSystem's
+ * model-view stack. The event's model-view matrix must therefore be installed around
+ * the custom draw. Cloud vertices are camera-relative; cloud simulation positions
+ * remain anchored to absolute world coordinates.
  */
 @EventBusSubscriber(modid = Atmosphere.MOD_ID, value = Dist.CLIENT)
 public final class AtmosphereCloudRenderer {
@@ -81,31 +82,40 @@ public final class AtmosphereCloudRenderer {
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        // The active world model-view matrix supplies camera rotation. AFTER_SKY's
-        // PoseStack is identity, so subtract camera position before the view matrix
-        // rotates the vertices. Absolute cloud simulation coordinates stay untouched.
-        Matrix4f pose = new Matrix4f().translation(
+        // AFTER_SKY is dispatched before LevelRenderer installs its camera matrix
+        // on RenderSystem's global model-view stack. The event carries that exact
+        // rotation matrix, so install it only for this draw. The mesh vertices are
+        // camera-relative, while the simulated cloud centres remain world-anchored.
+        Matrix4f cameraRelative = new Matrix4f().translation(
                 (float) -cameraPosition.x, (float) -cameraPosition.y, (float) -cameraPosition.z);
 
         for (VisibleCloud visible : visibleClouds) {
-            renderCloudCluster(buffer, pose, visible.cell(), weather, visible.opacity(),
+            renderCloudCluster(buffer, cameraRelative, visible.cell(), weather, visible.opacity(),
                     sun, fieldOffsetX, fieldOffsetZ);
         }
 
         MeshData mesh = buffer.build();
         if (mesh == null) return;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferUploader.drawWithShader(mesh);
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        var modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushMatrix().mul(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        try {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.enableDepthTest();
+            RenderSystem.disableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            BufferUploader.drawWithShader(mesh);
+        } finally {
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.enableDepthTest();
+            RenderSystem.disableBlend();
+            modelViewStack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
     }
 
     /**

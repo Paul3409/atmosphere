@@ -1,5 +1,9 @@
 # Changelog
 
+## Atmosphere ALPHA v1.1.3
+- Corrected the actual AFTER_SKY camera rotation bug: NeoForge dispatches this stage before vanilla pushes the camera model-view matrix onto RenderSystem's global stack. The renderer now temporarily applies event.getModelViewMatrix() for the cloud draw, then restores the previous matrix in a finally block.
+- Camera-relative vertex translation and the explicit event view rotation are now each applied exactly once; cloud simulation positions remain world-anchored.
+
 ## Atmosphere ALPHA v1.1.2
 - Fixed cloud view-space submission: subtract camera position from world-space vertices before the active camera-rotation matrix is applied. Cloud cells remain anchored to deterministic world coordinates; camera yaw/pitch cannot move them around the world origin.
 - Restored world-time wind advection for the cloud field. Wind displacement is independent from camera position and survives cloud-cell cache refreshes while the world is loaded.
