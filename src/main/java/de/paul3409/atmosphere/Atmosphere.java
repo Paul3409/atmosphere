@@ -41,11 +41,12 @@ public final class Atmosphere {
             WeatherState state = weatherEngine.update(overworld.getDayTime());
             worldData.setState(state, weatherEngine.updateCount());
             if (weatherEngine.shouldLogStatus()) {
-                LOGGER.info("Atmosphere: pressure={} hPa, cloudiness={}%, humidity={}%, wind={} km/h, precipitation={}",
+                LOGGER.info("Atmosphere: pressure={} hPa, cloudiness={}%, humidity={}%, wind={} km/h from {}, precipitation={}",
                     Math.round(state.pressureHpa()),
                     Math.round(state.cloudiness() * 100.0),
                     Math.round(state.relativeHumidity() * 100.0),
                     Math.round(state.windSpeedKmh()),
+                    state.windDirection(),
                     state.precipitation());
             }
         }
@@ -62,8 +63,10 @@ public final class Atmosphere {
         var particle = weather.precipitation() == WeatherState.Precipitation.SNOW
             ? ParticleRegistry.SNOW.get() : ParticleRegistry.RAIN.get();
         double intensity = WeatherParticleMath.intensity(weather.precipitationIntensity());
-        double windX = WeatherParticleMath.windDrift(weather.windSpeedKmh());
-        double windZ = 0.0;
+        double windX = WeatherParticleMath.windDrift(
+            weather.windSpeedKmh(), weather.windDirection().x());
+        double windZ = WeatherParticleMath.windDrift(
+            weather.windSpeedKmh(), weather.windDirection().z());
 
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || !level.canSeeSky(player.blockPosition())) continue;
