@@ -1,0 +1,36 @@
+package de.paul3409.atmosphere;
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+class WeatherEngineTest {
+    @Test
+    void weatherValuesStayWithinModelBounds() {
+        WeatherEngine engine = new WeatherEngine(123456789L);
+        WeatherState state = engine.current();
+        for (int i = 0; i < 2_000; i++) {
+            state = engine.update(i * 200L);
+            assertTrue(state.pressureHpa() >= 985.0 && state.pressureHpa() <= 1040.0);
+            assertTrue(state.cloudiness() >= 0.0 && state.cloudiness() <= 1.0);
+            assertTrue(state.relativeHumidity() >= 0.25 && state.relativeHumidity() <= 0.98);
+            assertTrue(state.windSpeedKmh() >= 0.0 && state.windSpeedKmh() <= 95.0);
+            assertTrue(state.windGustKmh() >= state.windSpeedKmh());
+            assertTrue(state.precipitationIntensity() >= 0.0 && state.precipitationIntensity() <= 1.0);
+        }
+    }
+
+    @Test
+    void sameSeedProducesRepeatableWeather() {
+        WeatherEngine first = new WeatherEngine(42L);
+        WeatherEngine second = new WeatherEngine(42L);
+        for (int i = 0; i < 100; i++) {
+            assertEquals(first.update(i * 200L), second.update(i * 200L));
+        }
+    }
+
+    @Test
+    void engineAlwaysProvidesSnapshot() {
+        WeatherEngine engine = new WeatherEngine(7L);
+        assertNotNull(engine.current());
+        assertNotNull(engine.update(24_000L).precipitation());
+    }
+}
