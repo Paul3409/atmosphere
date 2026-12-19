@@ -15,6 +15,7 @@ class WeatherEngineTest {
             assertTrue(state.relativeHumidity() >= 0.25 && state.relativeHumidity() <= 0.98);
             assertTrue(state.windSpeedKmh() >= 0.0 && state.windSpeedKmh() <= 95.0);
             assertTrue(state.windGustKmh() >= state.windSpeedKmh());
+            assertNotNull(state.windDirection());
             assertTrue(state.precipitationIntensity() >= 0.0 && state.precipitationIntensity() <= 1.0);
         }
     }
@@ -45,5 +46,17 @@ class WeatherEngineTest {
         WeatherEngine engine = new WeatherEngine(7L);
         assertNotNull(engine.current());
         assertNotNull(engine.update(24_000L).precipitation());
+    }
+
+    @Test
+    void windDirectionChangesOnlyByOneCompassStepAtATime() {
+        WeatherEngine engine = new WeatherEngine(123L);
+        WeatherState.WindDirection previous = engine.current().windDirection();
+        for (int i = 0; i < 500; i++) {
+            WeatherState.WindDirection current = engine.update(i * 200L).windDirection();
+            int difference = Math.floorMod(current.ordinal() - previous.ordinal(), 8);
+            assertTrue(difference == 0 || difference == 1 || difference == 7);
+            previous = current;
+        }
     }
 }
