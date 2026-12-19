@@ -9,7 +9,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class WeatherWorldData extends SavedData {
     private static final String DATA_NAME = "atmosphere_weather";
     private WeatherState state = new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
-        WeatherState.WindDirection.WEST, WeatherState.Precipitation.NONE, 0.0);
+        WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
+        WeatherState.FrontType.NONE, WeatherState.Precipitation.NONE, 0.0);
     private long updateCount;
 
     public static WeatherWorldData get(ServerLevel level) {
@@ -20,27 +21,29 @@ public final class WeatherWorldData extends SavedData {
 
     private static WeatherWorldData load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         WeatherWorldData data = new WeatherWorldData();
-        WeatherState.Precipitation precipitation = WeatherState.Precipitation.valueOf(
-            tag.getString("precipitation"));
+        WeatherState.Precipitation precipitation = WeatherState.Precipitation.NONE;
+        try { precipitation = WeatherState.Precipitation.valueOf(tag.getString("precipitation")); }
+        catch (IllegalArgumentException ignored) { }
         WeatherState.WindDirection direction = WeatherState.WindDirection.WEST;
-        if (tag.contains("windDirection")) {
-            try {
+        try {
+            if (tag.contains("windDirection"))
                 direction = WeatherState.WindDirection.valueOf(tag.getString("windDirection"));
-            } catch (IllegalArgumentException ignored) {
-                direction = WeatherState.WindDirection.WEST;
-            }
-        }
-        data.state = new WeatherState(
-            tag.getLong("gameTime"),
-            tag.getDouble("pressure"),
-            tag.getDouble("cloudiness"),
-            tag.getDouble("humidity"),
-            tag.getDouble("temperature"),
-            tag.getDouble("windSpeed"),
-            tag.getDouble("windGust"),
-            direction,
-            precipitation,
-            tag.getDouble("precipitationIntensity"));
+        } catch (IllegalArgumentException ignored) { }
+        WeatherState.PressureSystem pressureSystem = WeatherState.PressureSystem.NEUTRAL;
+        try {
+            if (tag.contains("pressureSystem"))
+                pressureSystem = WeatherState.PressureSystem.valueOf(tag.getString("pressureSystem"));
+        } catch (IllegalArgumentException ignored) { }
+        WeatherState.FrontType frontType = WeatherState.FrontType.NONE;
+        try {
+            if (tag.contains("frontType"))
+                frontType = WeatherState.FrontType.valueOf(tag.getString("frontType"));
+        } catch (IllegalArgumentException ignored) { }
+
+        data.state = new WeatherState(tag.getLong("gameTime"), tag.getDouble("pressure"),
+            tag.getDouble("cloudiness"), tag.getDouble("humidity"), tag.getDouble("temperature"),
+            tag.getDouble("windSpeed"), tag.getDouble("windGust"), direction, pressureSystem,
+            frontType, precipitation, tag.getDouble("precipitationIntensity"));
         data.updateCount = Math.max(0L, tag.getLong("updateCount"));
         return data;
     }
@@ -55,6 +58,8 @@ public final class WeatherWorldData extends SavedData {
         tag.putDouble("windSpeed", state.windSpeedKmh());
         tag.putDouble("windGust", state.windGustKmh());
         tag.putString("windDirection", state.windDirection().name());
+        tag.putString("pressureSystem", state.pressureSystem().name());
+        tag.putString("frontType", state.frontType().name());
         tag.putString("precipitation", state.precipitation().name());
         tag.putDouble("precipitationIntensity", state.precipitationIntensity());
         tag.putLong("updateCount", updateCount);
@@ -63,7 +68,6 @@ public final class WeatherWorldData extends SavedData {
 
     public WeatherState state() { return state; }
     public long updateCount() { return updateCount; }
-
     public void setState(WeatherState state, long updateCount) {
         this.state = state;
         this.updateCount = updateCount;

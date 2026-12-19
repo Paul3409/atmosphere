@@ -19,7 +19,8 @@ public final class WeatherEngine {
 
     public WeatherEngine(long worldSeed) {
         this(worldSeed, new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
-            WeatherState.WindDirection.WEST, WeatherState.Precipitation.NONE, 0.0), 0L);
+            WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
+            WeatherState.FrontType.NONE, WeatherState.Precipitation.NONE, 0.0), 0L);
     }
 
     public WeatherEngine(long worldSeed, WeatherState savedState, long savedUpdateCount) {
@@ -39,8 +40,12 @@ public final class WeatherEngine {
         Random random = new Random(worldSeed ^ 0x41544D4F535048L ^ (updateCount * RANDOM_STEP));
         double noise = random.nextDouble() - 0.5;
         double synopticWave = Math.sin(updateCount / 55.0) + 0.32 * Math.sin(updateCount / 19.0);
+        double previousWave = Math.sin((updateCount - 1) / 55.0) + 0.32 * Math.sin((updateCount - 1) / 19.0);
+        double waveTrend = synopticWave - previousWave;
         double pressureTarget = clamp(1013.0 - synopticWave * 8.5 + noise * 1.8, 985.0, 1040.0);
+        double pressureGap = pressureTarget - pressureHpa;
         pressureHpa = approach(pressureHpa, pressureTarget, UPDATE_STEP_HPA);
+
         double humidityTarget = clamp(0.57 + (1013.0 - pressureHpa) * 0.014 + noise * 0.12, 0.25, 0.98);
         humidity = approach(humidity, humidityTarget, UPDATE_STEP_FRACTION);
         double cloudTarget = clamp(0.42 + (1013.0 - pressureHpa) * 0.035 + (humidity - 0.50) * 0.72, 0.0, 1.0);
@@ -51,12 +56,18 @@ public final class WeatherEngine {
         double seasonalCycle = 12.0 * Math.cos(2.0 * Math.PI * (day - 18.0) / 48.0);
         double dailyCycle = 5.0 * Math.cos(2.0 * Math.PI * (timeOfDay - 15_000.0) / 24_000.0);
         double windTarget = clamp(4.0 + Math.max(0.0, 1013.0 - pressureHpa) * 0.75
-            + Math.abs(pressureTarget - pressureHpa) * 0.45, 0.0, 95.0);
+            + Math.abs(pressureGap) * 0.45, 0.0, 95.0);
         windSpeedKmh = approach(windSpeedKmh, windTarget, 0.35);
         if (random.nextDouble() < 0.22) windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
         double gust = Math.min(140.0, windSpeedKmh + 2.0 + random.nextDouble() * 8.0);
         double temperature = 9.0 + seasonalCycle + dailyCycle - cloudiness * 1.4
             - (humidity > 0.85 ? 1.0 : 0.0);
+
+        WeatherState.PressureSystem pressureSystem = pressureHpa <= 1007.0
+            ? WeatherState.PressureSystem.LOW
+            : pressureHpa >= 1019.0 ? WeatherState.PressureSystem.HIGH
+            : WeatherState.PressureSystem.NEUTRAL;
+        WeatherState.FrontType frontType = classifyFront(waveTrend, pressureSystem, cloudiness);
 
         WeatherState.Precipitation precipitation = WeatherState.Precipitation.NONE;
         double intensity = 0.0;
@@ -67,7 +78,6 @@ public final class WeatherEngine {
                     ? WeatherState.Precipitation.GRAUPEL : WeatherState.Precipitation.SNOW;
             } else {
                 precipitation = WeatherState.Precipitation.RAIN;
-                // Hail requires a warm, unstable, very moist convective environment.
                 if (temperature >= 18.0 && humidity >= 0.88 && cloudiness >= 0.90
                     && windSpeedKmh >= 22.0 && intensity >= 0.55
                     && random.nextDouble() < 0.18) {
@@ -76,9 +86,22 @@ public final class WeatherEngine {
                 }
             }
         }
+        // Front passages enhance lift and moisture convergence gradually.
+        if (frontType != WeatherState.FrontType.NONE && precipitation != WeatherState.Precipitation.NONE) {
+            intensity = clamp(intensity + 0.08, 0.0, 1.0);
+        }
         latest = new WeatherState(gameTime, pressureHpa, cloudiness, humidity, temperature,
-            windSpeedKmh, gust, windDirection, precipitation, intensity);
+            windSpeedKmh, gust, windDirection, pressureSystem, frontType, precipitation, intensity);
         return latest;
+    }
+
+    private static WeatherState.FrontType classifyFront(double waveTrend,
+            WeatherState.PressureSystem system, double cloudiness) {
+        if (system == WeatherState.PressureSystem.LOW && cloudiness >= 0.82
+            && Math.abs(waveTrend) < 0.012) return WeatherState.FrontType.OCCLUDED;
+        if (waveTrend > 0.018) return WeatherState.FrontType.WARM;
+        if (waveTrend < -0.018) return WeatherState.FrontType.COLD;
+        return WeatherState.FrontType.NONE;
     }
 
     public WeatherState current() { return latest; }

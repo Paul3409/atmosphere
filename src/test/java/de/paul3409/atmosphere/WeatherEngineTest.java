@@ -16,6 +16,8 @@ class WeatherEngineTest {
             assertTrue(state.windSpeedKmh() >= 0.0 && state.windSpeedKmh() <= 95.0);
             assertTrue(state.windGustKmh() >= state.windSpeedKmh());
             assertNotNull(state.windDirection());
+            assertNotNull(state.pressureSystem());
+            assertNotNull(state.frontType());
             assertTrue(state.precipitationIntensity() >= 0.0 && state.precipitationIntensity() <= 1.0);
         }
     }
@@ -24,9 +26,7 @@ class WeatherEngineTest {
     void sameSeedProducesRepeatableWeather() {
         WeatherEngine first = new WeatherEngine(42L);
         WeatherEngine second = new WeatherEngine(42L);
-        for (int i = 0; i < 100; i++) {
-            assertEquals(first.update(i * 200L), second.update(i * 200L));
-        }
+        for (int i = 0; i < 100; i++) assertEquals(first.update(i * 200L), second.update(i * 200L));
     }
 
     @Test
@@ -34,11 +34,8 @@ class WeatherEngineTest {
         WeatherEngine uninterrupted = new WeatherEngine(77L);
         WeatherState saved = null;
         for (int i = 0; i < 80; i++) saved = uninterrupted.update(i * 200L);
-
         WeatherEngine restored = new WeatherEngine(77L, saved, uninterrupted.updateCount());
-        for (int i = 80; i < 160; i++) {
-            assertEquals(uninterrupted.update(i * 200L), restored.update(i * 200L));
-        }
+        for (int i = 80; i < 160; i++) assertEquals(uninterrupted.update(i * 200L), restored.update(i * 200L));
     }
 
     @Test
@@ -58,5 +55,20 @@ class WeatherEngineTest {
             assertTrue(difference == 0 || difference == 1 || difference == 7);
             previous = current;
         }
+    }
+
+    @Test
+    void pressureSystemsAndFrontsAreProducedBySimulation() {
+        WeatherEngine engine = new WeatherEngine(314159L);
+        boolean sawHigh = false, sawLow = false, sawFront = false;
+        for (int i = 0; i < 4_000; i++) {
+            WeatherState state = engine.update(i * 200L);
+            sawHigh |= state.pressureSystem() == WeatherState.PressureSystem.HIGH;
+            sawLow |= state.pressureSystem() == WeatherState.PressureSystem.LOW;
+            sawFront |= state.frontType() != WeatherState.FrontType.NONE;
+        }
+        assertTrue(sawHigh, "simulation should produce high-pressure phases");
+        assertTrue(sawLow, "simulation should produce low-pressure phases");
+        assertTrue(sawFront, "simulation should produce frontal phases");
     }
 }
