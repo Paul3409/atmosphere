@@ -20,6 +20,7 @@ public final class Atmosphere {
 
     public Atmosphere(net.neoforged.bus.api.IEventBus modEventBus) {
         ParticleRegistry.PARTICLE_TYPES.register(modEventBus);
+        WeatherNetwork.register(modEventBus);
         NeoForge.EVENT_BUS.register(this);
         LOGGER.info("Atmosphere weather system initialized.");
     }
@@ -45,6 +46,11 @@ public final class Atmosphere {
                     Math.round(state.temperatureCelsius()), Math.round(state.feelsLikeCelsius()),
                     Math.round(state.windSpeedKmh()), Math.round(state.windGustKmh()), state.gustCategory(),
                     state.windDirection(), state.precipitation());
+            }
+        }
+        if (event.getServer().getTickCount() % 20 == 0 && worldData != null) {
+            for (ServerPlayer player : overworld.players()) {
+                WeatherNetwork.send(player, worldData.state());
             }
         }
         if (event.getServer().getTickCount() % 4 == 0 && worldData != null) {
