@@ -1,6 +1,8 @@
 package de.paul3409.atmosphere.client;
 
 import de.paul3409.atmosphere.WeatherState;
+import de.paul3409.atmosphere.WeatherControlPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -78,7 +80,20 @@ public final class WeatherScreens {
             addRenderableWidget(Button.builder(Component.literal("Erweiterte Messwerte: " + onOff(showDetails)),
                 b -> { showDetails = !showDetails; b.setMessage(Component.literal("Erweiterte Messwerte: " + onOff(showDetails))); })
                 .bounds(x, y + 54, w, 20).build());
+
+            int gap = 4, cell = (w - gap * 2) / 3;
+            addRenderableWidget(weatherButton("Klar", 0, x, y + 81, cell));
+            addRenderableWidget(weatherButton("Bewölkt", 1, x + cell + gap, y + 81, cell));
+            addRenderableWidget(weatherButton("Regen", 2, x + (cell + gap) * 2, y + 81, cell));
+            addRenderableWidget(weatherButton("Schnee", 3, x, y + 107, cell));
+            addRenderableWidget(weatherButton("Sturm", 4, x + cell + gap, y + 107, cell));
+            addRenderableWidget(weatherButton("Natürlich", -1, x + (cell + gap) * 2, y + 107, cell));
             navButtons();
+        }
+        private Button weatherButton(String label, int mode, int x, int y, int width) {
+            return Button.builder(Component.literal(label), b ->
+                PacketDistributor.sendToServer(new WeatherControlPayload(mode)))
+                .bounds(x, y, width, 20).build();
         }
         private String onOff(boolean v) { return v ? "Ein" : "Aus"; }
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
@@ -88,9 +103,9 @@ public final class WeatherScreens {
             g.drawString(font, "Alle Temperaturwerte in H und R folgen dieser Einheit.", x, y + 13, MUTED, false);
             g.drawString(font, "Radar", x, y + 41, TEXT, false);
             g.drawString(font, "Beschriftungen und Messwertdetails lassen sich getrennt schalten.", x, y + 54, MUTED, false);
-            g.drawString(font, "Hinweis", x, y + 82, TEXT, false);
-            g.drawString(font, "Die Wetterentwicklung bleibt Teil der Simulation; diese Optionen", x, y + 95, MUTED, false);
-            g.drawString(font, "verändern keine physikalischen Wetterparameter.", x, y + 108, MUTED, false);
+            g.drawString(font, "Wettersteuerung", x, y + 82, TEXT, false);
+            g.drawString(font, "Klar, bewölkt, Regen, Schnee oder Sturm: Die Umstellung", x, y + 95, MUTED, false);
+            g.drawString(font, "erfolgt serverseitig und schrittweise. Natürlich = Simulation.", x, y + 108, MUTED, false);
             super.render(g, mx, my, partial);
         }
     }
