@@ -1,35 +1,69 @@
 package de.paul3409.atmosphere.client;
 
+import de.paul3409.atmosphere.WeatherRadarModel;
 import de.paul3409.atmosphere.WeatherState;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Recent authoritative snapshots received from the integrated server. */
+/** Recent authoritative weather and radar snapshots received from the integrated server. */
 public final class ClientWeatherData {
     private static final int HISTORY_LIMIT = 36;
-    private static final Deque<WeatherState> HISTORY = new ArrayDeque<>();
+    private static final Deque<Snapshot> HISTORY = new ArrayDeque<>();
     private static WeatherState latest;
     private static int controlMode = -1;
+    private static double dailyMinimum;
+    private static double dailyMaximum;
+
+    private record Snapshot(WeatherState state, int[] radarEcho) {}
 
     private ClientWeatherData() {}
 
-    public static void accept(WeatherState state, int mode) {
+    public static void accept(WeatherState state, int mode, double min, double max, int[] echo) {
         latest = state;
         controlMode = mode >= -1 && mode <= 4 ? mode : -1;
-        if (HISTORY.isEmpty() || HISTORY.peekLast().gameTime() != state.gameTime()) {
-            HISTORY.addLast(state);
+        dailyMinimum = min;
+        dailyMaximum = max;
+        int[] safeEcho = new int[WeatherRadarModel.CELL_COUNT];
+        if (echo != null) System.arraycopy(echo, 0, safeEcho, 0, Math.min(echo.length, safeEcho.length));
+        if (HISTORY.isEmpty() || HISTORY.peekLast().state().gameTime() != state.gameTime()) {
+            HISTORY.addLast(new Snapshot(state, safeEcho));
             while (HISTORY.size() > HISTORY_LIMIT) HISTORY.removeFirst();
+        } else {
+            HISTORY.removeLast();
+            HISTORY.addLast(new Snapshot(state, safeEcho));
         }
     }
 
     public static WeatherState latest() { return latest; }
     public static int controlMode() { return controlMode; }
-    public static WeatherState previous() {
-        if (HISTORY.size() < 2) return null;
+    public static double dailyMinimum() { return dailyMinimum; }
+    public static double dailyMaximum() { return dailyMaximum; }
+    public static int historySize() { return HISTORY.size(); }
+
+    /** Offset 0 is newest; larger offsets move backward in time. */
+    public static WeatherState weatherAt(int offset) {
+        if (HISTORY.isEmpty()) return latest;
+        int target = Math.max(0, Math.min(HISTORY.size() - 1, offset));
         var iterator = HISTORY.descendingIterator();
-        iterator.next();
-        return iterator.next();
+        for (int i = 0; iterator.hasNext(); i++) {
+            Snapshot snapshot = iterator.next();
+            if (i == target) return snapshot.state();
+        }
+        return latest;
     }
+
+    public static int[] radarEchoAt(int offset) {
+        if (HISTORY.isEmpty()) return new int[WeatherRadarModel.CELL_COUNT];
+        int target = Math.max(0, Math.min(HISTORY.size() - 1, offset));
+        var iterator = HISTORY.descendingIterator();
+        for (int i = 0; iterator.hasNext(); i++) {
+            Snapshot snapshot = iterator.next();
+            if (i == target) return snapshot.radarEcho().clone();
+        }
+        return new int[WeatherRadarModel.CELL_COUNT];
+    }
+
+    public static WeatherState previous() { return weatherAt(1); }
 
     public static String trend(double current, double previous, String unit) {
         double delta = current - previous;
