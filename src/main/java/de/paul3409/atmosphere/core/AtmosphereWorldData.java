@@ -176,11 +176,16 @@ public final class AtmosphereWorldData extends SavedData {
         double d = 128.0;
         double gx = (pressureAt(x + d, z) - pressureAt(x - d, z)) / (2.0 * d);
         double gz = (pressureAt(x, z + d) - pressureAt(x, z - d)) / (2.0 * d);
+        // Geostrophic flow follows pressure contours; surface friction turns and
+        // slows the near-ground wind. Normalize direction independently of speed.
         double east = -gz * 4800.0 - gx * 1200.0;
         double south = gx * 4800.0 - gz * 1200.0;
         double length = Math.sqrt(east * east + south * south);
-        if (length > 1.0) { east /= length; south /= length; }
-        double speed = Math.min(32.0, Math.sqrt(Math.abs(gx) + Math.abs(gz)) * 105.0);
+        if (length > 1.0E-8) { east /= length; south /= length; }
+        double baseSpeed = Math.min(32.0, Math.sqrt(Math.abs(gx) + Math.abs(gz)) * 105.0);
+        double gustPhase = simulationTicks * 0.021 + x * 0.00071 + z * 0.00043;
+        double gustFactor = 1.0 + 0.13 * Math.sin(gustPhase) + 0.055 * Math.sin(gustPhase * 0.43 + 2.1);
+        double speed = baseSpeed * 0.78 * gustFactor;
         return new WindVector(east * speed, south * speed);
     }
 

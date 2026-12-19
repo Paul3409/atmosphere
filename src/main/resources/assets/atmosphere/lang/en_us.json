@@ -1,4 +1,5 @@
 {
   "key.categories.atmosphere": "Atmosphere",
-  "key.atmosphere.toggle_hud": "Toggle HUD"
+  "key.atmosphere.toggle_hud": "Toggle HUD",
+  "key.atmosphere.open_settings": "Open settings"
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## Atmosphere ALPHA v1.1.4
+- Added gradual cloud-cover formation and dissipation with a slow response to changing atmospheric cover.
+- Added continuously evolving low-amplitude cloud contours and subtle cloud-body expansion/contraction.
+- Added world-time gust modulation to cloud advection.
+- Added altitude-dependent cloud wind veering and increased high-level wind speed.
+- Improved server wind-vector normalization and added near-surface friction plus coherent gust variation.
+- Added persistent M-menu controls for gust intensity and vertical wind shear.
+
 ## Atmosphere ALPHA v1.1.3
 - Corrected the actual AFTER_SKY camera rotation bug: NeoForge dispatches this stage before vanilla pushes the camera model-view matrix onto RenderSystem's global stack. The renderer now temporarily applies event.getModelViewMatrix() for the cloud draw, then restores the previous matrix in a finally block.
 - Camera-relative vertex translation and the explicit event view rotation are now each applied exactly once; cloud simulation positions remain world-anchored.

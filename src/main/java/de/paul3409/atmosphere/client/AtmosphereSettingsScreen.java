@@ -15,7 +15,7 @@ public final class AtmosphereSettingsScreen extends Screen {
     protected void init() {
         int center = this.width / 2;
         int controlsX = center + 22;
-        int rowY = Math.max(48, this.height / 2 - 74);
+        int rowY = Math.max(38, this.height / 2 - 92);
 
         addRow(controlsX, rowY, "Wolkenhöhe", "Blöcke",
                 AtmosphereClientSettings.getCloudHeightOffset(),
@@ -30,8 +30,15 @@ public final class AtmosphereSettingsScreen extends Screen {
                 AtmosphereClientSettings.getCloudWindPercent(),
                 AtmosphereClientSettings::setCloudWindPercent, 25, 0, 200);
 
+        addRow(controlsX, rowY + 124, "Windböen", "%",
+                AtmosphereClientSettings.getWindGustPercent(),
+                AtmosphereClientSettings::setWindGustPercent, 25, 0, 200);
+        addRow(controlsX, rowY + 155, "Windscherung", "%",
+                AtmosphereClientSettings.getVerticalWindShearPercent(),
+                AtmosphereClientSettings::setVerticalWindShearPercent, 25, 0, 200);
+
         addRenderableWidget(Button.builder(Component.literal("Fertig"), button -> onClose())
-                .bounds(center - 60, rowY + 135, 120, 20).build());
+                .bounds(center - 60, rowY + 190, 120, 20).build());
     }
 
     private void addRow(int controlsX, int y, String label, String unit, int initialValue,
@@ -59,6 +66,8 @@ public final class AtmosphereSettingsScreen extends Screen {
             case "Wolkensichtweite" -> AtmosphereClientSettings.getCloudRenderRadius();
             case "Wolkendichte" -> AtmosphereClientSettings.getCloudDensityPercent();
             case "Windbewegung" -> AtmosphereClientSettings.getCloudWindPercent();
+            case "Windböen" -> AtmosphereClientSettings.getWindGustPercent();
+            case "Windscherung" -> AtmosphereClientSettings.getVerticalWindShearPercent();
             default -> 0;
         };
     }
@@ -72,12 +81,14 @@ public final class AtmosphereSettingsScreen extends Screen {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         int center = this.width / 2;
-        int rowY = Math.max(48, this.height / 2 - 74);
+        int rowY = Math.max(38, this.height / 2 - 92);
         graphics.drawCenteredString(this.font, this.title, center, 24, 0xFFE7F3FF);
         graphics.drawString(this.font, "Wolkenhöhe", center - 132, rowY + 6, 0xFFE7EEF5);
         graphics.drawString(this.font, "Wolkensichtweite", center - 132, rowY + 37, 0xFFE7EEF5);
         graphics.drawString(this.font, "Wolkendichte", center - 132, rowY + 68, 0xFFE7EEF5);
         graphics.drawString(this.font, "Windbewegung", center - 132, rowY + 99, 0xFFE7EEF5);
+        graphics.drawString(this.font, "Windböen", center - 132, rowY + 130, 0xFFE7EEF5);
+        graphics.drawString(this.font, "Windscherung", center - 132, rowY + 161, 0xFFE7EEF5);
         graphics.drawCenteredString(this.font,
                 "Änderungen wirken sofort und werden lokal gespeichert.",
                 center, this.height - 34, 0xFFB8C6D4);

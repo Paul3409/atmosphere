@@ -1,7 +1,7 @@
 # Atmosphere
-**Atmosphere ALPHA v1.1.3** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.219 and Java 21. Single-player only.
+**Atmosphere ALPHA v1.1.4** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.219 and Java 21. Single-player only.
 
-## Included in v1.1.1-alpha
+## Included in v1.1.4-alpha
 - Persistent world-level pressure systems, humidity, thermal anomalies, pressure tendency, wind and front diagnostics.
 - Server-authoritative weather snapshots over the NeoForge 1.21.1 custom payload API.
 - Compact two-panel HUD with live atmospheric values and a preliminary temperature outlook.
@@ -17,9 +17,12 @@
 - Press M to open persistent client cloud settings: cloud height, visible range, density and wind-driven motion. Press H to toggle the HUD.
 
 ## Known alpha limitations
-- Wind-driven cloud motion is temporarily disabled for v1.1.1 camera-transform verification and will return only after the in-game camera test passes.
+- Cloud cover now forms and dissipates gradually; cloud contours evolve continuously instead of remaining perfectly static.
+- Cloud layers experience altitude-dependent wind veering and speed changes. Gust modulation is simulated in world time.
+- Wind direction is normalized independently of speed and near-surface friction reduces the surface wind relative to the free-atmosphere flow.
+- M settings now include persistent gust intensity and vertical wind shear controls.
 - Cloud rendering is a procedural mesh approximation, not volumetric ray-marched cloud rendering.
-- Wind is sampled from the player's current local weather snapshot and smoothed across nearby cloud objects; a fully global, independently solved 3D wind field for every cloud cell remains future work.
+- Wind is sampled from the player's current local weather snapshot and smoothed across nearby cloud objects. Vertical shear is a first-pass profile, not yet a globally solved 3D wind field for every cloud cell.
 - Custom rain, snow, hail, lightning and precipitation particles are not yet implemented. Vanilla precipitation remains disabled.
 - Forecast temperatures are climate projections, not a fully evolving forecast model.
 - The weather model is procedural and simplified, not a validated meteorological forecast model.
