@@ -30,7 +30,7 @@ public final class ClientWeatherData {
             while (HISTORY.size() > HISTORY_LIMIT) HISTORY.removeFirst();
         } else {
             HISTORY.removeLast();
-            HISTORY.addLast(new Snapshot(state, safeEcho));
+            HISTORY.addLast(new Snapshot(state, sequence, safeEcho));
         }
     }
 
