@@ -80,9 +80,8 @@ public final class CloudProfile {
                 0.985, opacity * 0.91F, true, 21));
         layers.add(layer(CloudType.SHELF, CloudLayer.Shape.SHEET,
                 139, 165, anvilWidth * 0.80, 105, 0.82, opacity * 0.74F, true, 22));
-        layers.add(layer(CloudType.MAMMATUS, CloudLayer.Shape.MAMMATUS,
-                121, 145, towerWidth * 1.30, towerDepth * 1.22,
-                0.72, opacity * 0.78F, true, 23));
+        // Mammatus is now integrated into the cumulonimbus density field's
+        // lower boundary rather than rendered as separate hanging objects.
     }
 
     private static CloudLayer layer(CloudType type, CloudLayer.Shape shape,

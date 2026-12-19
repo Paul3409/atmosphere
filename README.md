@@ -1,64 +1,40 @@
-# Atmosphere 0.5.0 — Forge 1.21.1
+# Atmosphere 0.6.0 — Forge 1.21.1
 
 Atmosphere is a regional weather and custom cloud overhaul for **Minecraft 1.21.1 on Forge only**. It requires Java 21 and Forge 52.1.22 or newer in the 52.1.x line.
 
-## 0.5.0 — Weather effects, radar and transitions
+## 0.6.0 — Density clouds and natural precipitation fields
 
-### Cloud rendering
-- Increased cloud-sheet mesh resolution at every quality level to reduce visible rectangular panels.
-- Added user-adjustable cloud density and edge softness.
-- Increased storm-tower mesh resolution and replaced pointed mammatus drops with shallow, rounded pouches joined to the cloud underside.
-- Reworked mammatus into broad, shallow rounded pouches fused to the storm underside instead of pointed hanging drops.
-- Increased storm-tower ring and segment resolution.
-- Kept the custom Overworld cloud renderer; vanilla clouds remain suppressed.
+### Cloud renderer overhaul
+- Replaced the 0.5.0 top/bottom cloud-sheet quad grid with a three-dimensional density field extracted using marching tetrahedra.
+- Renders two nested low-opacity density surfaces: a soft outer cloud boundary and a denser inner body.
+- Uses multi-scale 3D noise for broad structure, medium billows and fine internal variation.
+- Builds connected surfaces rather than independent rectangular top/bottom panels, removing the source of the large grid rectangles and stretched panel triangles from earlier screenshots.
+- Caches world-centred cloud vertex data and reuses it across several render frames to reduce repeated CPU meshing.
+- Cloud detail, density and softness settings remain active and affect the new density surface.
+- Cumulonimbus retains a broad lower base, narrowing updraft and high storm top; the underside uses smooth density bulges for integrated mammatus instead of separate hanging droplets.
+- Anvil and shelf layers remain separate atmospheric parts of the same storm profile.
 
-### Interactive radar
-- Rebuilt the radar around a sampled 15 × 15 regional weather grid with short, medium and long range.
-- Added precipitation, cloud-cover and wind modes.
-- Added an animated sweep indicator, a selectable map cell and a live readout for its weather, cloud type, precipitation and wind.
-- Radar samples now apply the active manual weather override, so manually selected storms are visible on the radar.
+### Rain curtains and virga
+- Replaced evenly spaced vertical rain ribbons with irregular, connected translucent curtain surfaces.
+- Curtain opacity uses a smooth density field with broad and fine variation, wind warp and irregular edges.
+- Multiple distant curtain bands can appear under large convective systems.
+- Virga lowers the curtain's end point above terrain according to humidity and precipitation and fades the lower edge so the rain appears to evaporate.
+- Curtain geometry is independent of the local close-up particle geometry.
 
-### Precipitation effects
-- Added distant rain curtains as wind-driven translucent streak sheets under precipitation systems.
-- Added virga: rain streaks fade and terminate above terrain when humidity/precipitation conditions favour evaporation.
-- Added wind-driven fall variation and precipitation-specific density controls for rain, snow, sleet and hail.
-- Added camera-local rain streaks, cross-shaped snowflakes and faceted hail pellets whose visible geometry responds to the particle-size control.
-- Added rain splash particles and hail impact sparkle particles.
-- Vanilla rain and snow rendering remains suppressed to prevent duplicate weather.
+### Precipitation particles
+- Enlarged camera-local rain streaks, snowflake crosses and faceted hail pellets.
+- Particle size and independent rain / snow / sleet / hail density controls remain adjustable.
+- Sleet mixes rain streaks and snowflakes; hail has its own pellet and impact appearance.
+- Rain splash and hail impact accents remain enabled where applicable.
+- Vanilla rain and snow rendering remains suppressed to prevent duplicate particles.
 
-### Weather development and storm effects
-- Added a weather transition controller that eases temperature, pressure, humidity, wind, cloud cover and precipitation over time.
-- Weather category changes progress through approaching/developing/dissipating phases rather than switching instantly.
-- Added adjustable lightning frequency and brightness, branching bolts on higher settings, and adjustable thunder volume.
-- The HUD now displays weather transition phases while a front or storm is changing.
-
-### Settings
-The M menu is now split into three compact pages.
-
-**Clouds & Weather**
-- Manual weather
-- Atmosphere cloud visibility
-- Cloud detail
-- Cloud shading / atmospheric lighting quality
-- Cloud density
-- Cloud softness
-- HUD visibility
-
-**Precipitation**
-- Global precipitation particles on/off
-- Independent rain, snow, sleet and hail density
-- Particle size
-- Distant rain curtains
-- Virga / evaporation
-
-**Lightning & Transitions**
-- Lightning frequency
-- Lightning brightness and branching
-- Thunder volume
-- Storm darkness
-- Weather transition speed
-- Storm darkness
-- Weather transition speed
+### Retained 0.5 weather tools
+- Interactive 15 × 15 radar with precipitation, cloud cover and wind modes.
+- Short, medium and long radar range, rotating sweep, click-to-inspect cells and live local readings.
+- Gradual weather transitions for temperature, pressure, humidity, wind, cloud cover and precipitation.
+- Approaching, developing and dissipating storm status in the HUD.
+- Configurable lightning frequency, brightness/branching, thunder volume and storm darkness.
+- Three-page settings for clouds, precipitation, lightning and transitions.
 
 ## Controls
 
@@ -76,12 +52,12 @@ Requires JDK 21 and Gradle 8.8. From the project directory run:
 gradle build
 ```
 
-The mod JAR is written to `build/libs/atmosphere-0.5.0.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
+The mod JAR is written to `build/libs/atmosphere-0.6.0.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
 
-## Rendering and simulation scope
+## Rendering scope and limitations
 
-Clouds remain procedural 3D surface meshes rather than a fully ray-marched volumetric shader. This version increases mesh density, smooths cloud-edge alpha, and changes mammatus geometry, but physically based light scattering, individual cloud self-shadowing and world-position shadow maps remain future work.
+Clouds use a three-dimensional density field and connected marching-tetrahedra mesh surfaces. This is a volumetric-style surface approximation, **not a ray-marched participating-media shader**. It does not yet calculate physically based light scattering, per-sample cloud self-shadowing or terrain-projected cloud shadow maps. Those remain future rendering milestones.
 
-Weather transitions are client-side eased regional samples. They provide visible approach/development/dissipation rather than server-authoritative, network-synchronised weather fronts. Radar is generated from the local deterministic weather field. Rain curtains and virga are visual precipitation effects; precipitation does not yet wet blocks or accumulate snow in the world.
+Rain curtains and virga are visual precipitation effects. Weather transitions and regional radar samples remain client-side; they are not yet authoritative synchronized multiplayer weather. Atmosphere precipitation does not yet wet blocks or accumulate snow on the ground.
 
 No NeoForge dependencies, metadata, classes or build plugins are used.

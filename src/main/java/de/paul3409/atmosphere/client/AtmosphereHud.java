@@ -41,7 +41,7 @@ public final class AtmosphereHud {
                 x + 4, y + 56, 0xFFD4E4ED, false);
         String cloudStatus = AtmosphereCloudRenderer.getRenderInvocations() == 0
                 ? "Cloud mesh: waiting for render"
-                : "Cloud mesh: " + AtmosphereCloudRenderer.getVisibleCellCount() + " quads";
+                : "Cloud mesh: " + AtmosphereCloudRenderer.getVisibleCellCount() + " triangles";
         graphics.drawString(minecraft.font, cloudStatus, x + 4, y + 73, 0xFF91A9B8, false);
         graphics.drawString(minecraft.font, "H HUD   R Radar   M Settings", x + 4, y + 87, 0xFF91A9B8, false);
         String transition = AtmosphereClientState.transitionPhase();
