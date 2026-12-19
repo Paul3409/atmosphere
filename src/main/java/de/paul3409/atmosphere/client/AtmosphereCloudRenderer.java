@@ -30,22 +30,24 @@ import java.util.Map;
 /**
  * Procedural world-anchored cloud field.
  *
- * AFTER_SKY already runs with Minecraft's world model-view matrix active. Vertices
- * are submitted in absolute world coordinates and transformed exactly once by
- * that matrix. NeoForge supplies a fresh identity PoseStack at this stage, so it
- * must not receive a second camera offset. Wind advection is disabled for this
- * camera-space isolation test.
+ * AFTER_SKY uses the camera view matrix with an identity event PoseStack. Vertices
+ * are converted to camera-relative coordinates before that view matrix is applied;
+ * the cloud simulation remains anchored to absolute world coordinates.
  */
 @EventBusSubscriber(modid = Atmosphere.MOD_ID, value = Dist.CLIENT)
 public final class AtmosphereCloudRenderer {
-    private static final int RENDER_RADIUS = 4;
     private static final double CELL_SIZE = 176.0;
-    private static final double CLOUD_RANGE = CELL_SIZE * (RENDER_RADIUS + 1.65);
     private static final int LATITUDE_SEGMENTS = 8;
     private static final int LONGITUDE_SEGMENTS = 12;
+    private static final double WIND_BLOCKS_PER_TICK_PER_MPS = 0.008;
     private static final Map<CellKey, CloudCell> CLOUD_CELLS = new HashMap<>();
 
     private static ClientLevel activeLevel;
+    private static long lastSimulationTick = Long.MIN_VALUE;
+    private static double fieldWindX;
+    private static double fieldWindZ;
+    private static double fieldOffsetX;
+    private static double fieldOffsetZ;
 
     private AtmosphereCloudRenderer() {}
 
@@ -63,12 +65,13 @@ public final class AtmosphereCloudRenderer {
         AtmosphereWeatherPayload weather = AtmosphereClientWeather.get();
         if (weather == null) return;
 
-        double cover = clamp(weather.cloudCover(), 0.0, 1.0);
+        double cover = clamp(weather.cloudCover()
+                * AtmosphereClientSettings.getCloudDensityPercent() / 100.0, 0.0, 1.0);
         if (cover < 0.055) return;
 
         Camera camera = event.getCamera();
         Vec3 cameraPosition = camera.getPosition();
-        updateCloudField(level, cameraPosition);
+        updateCloudField(level, cameraPosition, weather);
 
         List<VisibleCloud> visibleClouds = collectVisibleClouds(cameraPosition, cover, level.dimension().location().hashCode());
         if (visibleClouds.isEmpty()) return;
@@ -78,12 +81,15 @@ public final class AtmosphereCloudRenderer {
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        // Identity local transform: Minecraft's active world model-view matrix
-        // applies camera translation and rotation exactly once in the shader.
-        Matrix4f pose = new Matrix4f();
+        // The active world model-view matrix supplies camera rotation. AFTER_SKY's
+        // PoseStack is identity, so subtract camera position before the view matrix
+        // rotates the vertices. Absolute cloud simulation coordinates stay untouched.
+        Matrix4f pose = new Matrix4f().translation(
+                (float) -cameraPosition.x, (float) -cameraPosition.y, (float) -cameraPosition.z);
 
         for (VisibleCloud visible : visibleClouds) {
-            renderCloudCluster(buffer, pose, visible.cell(), weather, visible.opacity(), sun);
+            renderCloudCluster(buffer, pose, visible.cell(), weather, visible.opacity(),
+                    sun, fieldOffsetX, fieldOffsetZ);
         }
 
         MeshData mesh = buffer.build();
@@ -102,19 +108,40 @@ public final class AtmosphereCloudRenderer {
         RenderSystem.disableBlend();
     }
 
-    /** Cloud cells are generated from absolute grid coordinates and remain stationary during camera verification. */
-    private static void updateCloudField(ClientLevel level, Vec3 camera) {
+    /**
+     * Clouds are advanced from world ticks and atmospheric wind, never from camera
+     * yaw, pitch or position. The separate offset also keeps newly streamed grid
+     * cells aligned with clouds that have already been advected.
+     */
+    private static void updateCloudField(ClientLevel level, Vec3 camera, AtmosphereWeatherPayload weather) {
         if (activeLevel != level) {
             clearField();
             activeLevel = level;
+            lastSimulationTick = level.getGameTime();
+            fieldWindX = weather.windX();
+            fieldWindZ = weather.windZ();
         }
 
-        long centerX = (long) Math.floor(camera.x / CELL_SIZE);
-        long centerZ = (long) Math.floor(camera.z / CELL_SIZE);
+        long currentTick = level.getGameTime();
+        long elapsed = currentTick - lastSimulationTick;
+        if (elapsed > 0L) {
+            long stepTicks = Math.min(elapsed, 1200L);
+            double windBlend = 1.0 - Math.exp(-stepTicks / 180.0);
+            fieldWindX += (weather.windX() - fieldWindX) * windBlend;
+            fieldWindZ += (weather.windZ() - fieldWindZ) * windBlend;
+            double speedScale = AtmosphereClientSettings.getCloudWindPercent() / 100.0;
+            fieldOffsetX += fieldWindX * WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * stepTicks;
+            fieldOffsetZ += fieldWindZ * WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * stepTicks;
+            lastSimulationTick = currentTick;
+        }
+
+        int renderRadius = AtmosphereClientSettings.getCloudRenderRadius();
+        long centerX = (long) Math.floor((camera.x - fieldOffsetX) / CELL_SIZE);
+        long centerZ = (long) Math.floor((camera.z - fieldOffsetZ) / CELL_SIZE);
         int dimensionSalt = level.dimension().location().hashCode();
 
-        for (int dx = -RENDER_RADIUS - 1; dx <= RENDER_RADIUS + 1; dx++) {
-            for (int dz = -RENDER_RADIUS - 1; dz <= RENDER_RADIUS + 1; dz++) {
+        for (int dx = -renderRadius - 1; dx <= renderRadius + 1; dx++) {
+            for (int dz = -renderRadius - 1; dz <= renderRadius + 1; dz++) {
                 long gridX = centerX + dx;
                 long gridZ = centerZ + dz;
                 CellKey key = new CellKey(gridX, gridZ);
@@ -122,12 +149,13 @@ public final class AtmosphereCloudRenderer {
             }
         }
 
-        double keepDistanceSquared = CLOUD_RANGE * CLOUD_RANGE * 1.7;
+        double cloudRange = CELL_SIZE * (renderRadius + 1.65);
+        double keepDistanceSquared = cloudRange * cloudRange * 1.7;
         Iterator<Map.Entry<CellKey, CloudCell>> iterator = CLOUD_CELLS.entrySet().iterator();
         while (iterator.hasNext()) {
             CloudCell cell = iterator.next().getValue();
-            double dx = cell.x - camera.x;
-            double dz = cell.z - camera.z;
+            double dx = cell.x + fieldOffsetX - camera.x;
+            double dz = cell.z + fieldOffsetZ - camera.z;
             if (dx * dx + dz * dz > keepDistanceSquared) iterator.remove();
         }
     }
@@ -145,10 +173,11 @@ public final class AtmosphereCloudRenderer {
 
     private static List<VisibleCloud> collectVisibleClouds(Vec3 camera, double cover, int dimensionSalt) {
         List<VisibleCloud> visible = new ArrayList<>();
-        double rangeSquared = CLOUD_RANGE * CLOUD_RANGE;
+        double cloudRange = CELL_SIZE * (AtmosphereClientSettings.getCloudRenderRadius() + 1.65);
+        double rangeSquared = cloudRange * cloudRange;
         for (CloudCell cell : CLOUD_CELLS.values()) {
-            double dx = cell.x - camera.x;
-            double dz = cell.z - camera.z;
+            double dx = cell.x + fieldOffsetX - camera.x;
+            double dz = cell.z + fieldOffsetZ - camera.z;
             double distanceSquared = dx * dx + dz * dz;
             if (distanceSquared > rangeSquared) continue;
 
@@ -163,17 +192,19 @@ public final class AtmosphereCloudRenderer {
 
     private static void renderCloudCluster(BufferBuilder buffer, Matrix4f pose,
                                            CloudCell cell, AtmosphereWeatherPayload weather,
-                                           float opacity, SunLight sun) {
+                                           float opacity, SunLight sun,
+                                           double offsetX, double offsetZ) {
         String type = chooseLocalCloudType(weather.cloudType(), cell.seed);
-        double baseY = cloudBase(type) + (unit(mix(cell.seed + 61L)) - 0.5) * 18.0;
+        double baseY = cloudBase(type) + AtmosphereClientSettings.getCloudHeightOffset()
+                + (unit(mix(cell.seed + 61L)) - 0.5) * 18.0;
         double scale = cell.scale;
         double width = (68.0 + unit(mix(cell.seed + 67L)) * 44.0) * scale;
         double depth = (54.0 + unit(mix(cell.seed + 71L)) * 38.0) * scale;
         float precipitation = (float) clamp(weather.precipitationPotential(), 0.0, 1.0);
         CloudPalette palette = palette(precipitation, sun.daylight());
         double heading = cell.heading;
-        double x = cell.x;
-        double z = cell.z;
+        double x = cell.x + offsetX;
+        double z = cell.z + offsetZ;
         long seed = cell.seed;
 
         switch (type) {
@@ -444,6 +475,11 @@ public final class AtmosphereCloudRenderer {
     private static void clearField() {
         CLOUD_CELLS.clear();
         activeLevel = null;
+        lastSimulationTick = Long.MIN_VALUE;
+        fieldWindX = 0.0;
+        fieldWindZ = 0.0;
+        fieldOffsetX = 0.0;
+        fieldOffsetZ = 0.0;
     }
 
     private record CellKey(long x, long z) {}

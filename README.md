@@ -1,5 +1,5 @@
 # Atmosphere
-**Atmosphere ALPHA v1.1.1** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.219 and Java 21. Single-player only.
+**Atmosphere ALPHA v1.1.2** targets Minecraft Java Edition 1.21.1, NeoForge 21.1.219 and Java 21. Single-player only.
 
 ## Included in v1.1.1-alpha
 - Persistent world-level pressure systems, humidity, thermal anomalies, pressure tendency, wind and front diagnostics.
@@ -7,11 +7,14 @@
 - Compact two-panel HUD with live atmospheric values and a preliminary temperature outlook.
 - Weather-linked cloud cover using moisture/saturation, falling pressure, pressure-gradient fronts and convective potential together.
 - Cloud cells are anchored to deterministic absolute world-grid coordinates. Camera position is used only to select and render nearby cloud objects; camera movement does not translate or regenerate existing cloud cells.
-- Wind advection is temporarily disabled in v1.1.1 to isolate and verify the camera/world transform. Cloud cells remain fixed at deterministic absolute world coordinates.
+- Cloud meshes are camera-relative at submission time while cloud simulation coordinates remain absolute world coordinates; camera rotation cannot rotate clouds around world origin.
+- Cloud cells are advected using local atmospheric wind in world time. The speed factor is configurable.
 - Procedural cloud geometry has higher mesh resolution, irregular ellipsoid contours, individual cloud layers/heights, cloud-type-specific forms, wind-sheared shapes and sun-angle-based diffuse/ambient shading.
 - Types include Cirrus, Cumulus, Stratus, Stratocumulus, Nimbostratus and Cumulonimbus approximations.
 - Cloud rendering runs at AFTER_SKY using Minecraft's active world model-view matrix exactly once; cloud vertices are submitted in absolute world coordinates without a second camera translation.
 - Vanilla cloud rendering is disabled while Atmosphere's cloud layer is active.
+
+- Press M to open persistent client cloud settings: cloud height, visible range, density and wind-driven motion. Press H to toggle the HUD.
 
 ## Known alpha limitations
 - Wind-driven cloud motion is temporarily disabled for v1.1.1 camera-transform verification and will return only after the in-game camera test passes.

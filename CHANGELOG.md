@@ -1,5 +1,10 @@
 # Changelog
 
+## Atmosphere ALPHA v1.1.2
+- Fixed cloud view-space submission: subtract camera position from world-space vertices before the active camera-rotation matrix is applied. Cloud cells remain anchored to deterministic world coordinates; camera yaw/pitch cannot move them around the world origin.
+- Restored world-time wind advection for the cloud field. Wind displacement is independent from camera position and survives cloud-cell cache refreshes while the world is loaded.
+- Added persistent M-menu controls for cloud height, visible range, density and wind-driven motion. Each control directly changes the renderer.
+
 ## Atmosphere ALPHA v1.1.1
 - Fixed the AFTER_SKY coordinate-space mistake: the stage receives a fresh identity PoseStack, while Minecraft's active world model-view matrix already contains camera translation and rotation.
 - Cloud vertices are now submitted in absolute world coordinates with an identity local transform; camera translation is no longer subtracted a second time.
