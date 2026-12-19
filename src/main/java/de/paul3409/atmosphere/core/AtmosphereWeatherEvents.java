@@ -37,11 +37,13 @@ public final class AtmosphereWeatherEvents {
         var pos = player.blockPosition();
         double base = AtmosphereClimate.temperatureCelsius(player.level(), pos,
                 player.level().getDayTime(), data.getSeasonLengthDays());
-        AtmosphereWorldData.Snapshot sample = data.sample(pos.getX(), pos.getZ(), base);
+        AtmosphereWorldData.Snapshot sample = data.sample(player.serverLevel(), pos.getX(), pos.getY(), pos.getZ(), base);
         PacketDistributor.sendToPlayer(player, new AtmosphereWeatherPayload(
                 sample.pressureHpa(), sample.humidity(), sample.windX(), sample.windZ(),
+                sample.windMidX(), sample.windMidZ(), sample.windHighX(), sample.windHighZ(),
                 sample.pressureTendency(), sample.cloudCover(), sample.precipitationPotential(),
                 sample.airTemperature(), sample.feelsLike(), sample.frontStrength(),
+                sample.verticalLift(), sample.cloudGrowth(), sample.stormEnergy(), sample.orographicLift(),
                 sample.front(), sample.weather(), sample.cloudType()));
     }
 }

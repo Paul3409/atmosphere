@@ -1,5 +1,16 @@
 # Changelog
 
+## Atmosphere ALPHA v1.2.0
+- Added orographic lift and lee-side subsidence/drying derived from actual Minecraft terrain height samples along and across the local wind.
+- Added four altitude-dependent wind layers with separate veering, speed, gust and spatial perturbation profiles.
+- Added separate client advection offsets for surface, mid-level and upper-level cloud layers.
+- Added deterministic per-cloud-cell spatial flow variation; cells retain consistent world-time offsets after cache eviction and recreation.
+- Added terrain-aware local cloud refinement using only already-loaded client chunks.
+- Cloud growth now responds to moisture, saturation, thermal convection, frontal lift, terrain uplift and descending lee flow.
+- Added storm-energy and vertical-lift diagnostics to the weather snapshot payload.
+- Cumulonimbus towers now expand with convective storm energy and their anvil is oriented by upper-level wind.
+- Cloud cover and shape transitions remain smoothed over time to avoid abrupt popping.
+
 ## Atmosphere ALPHA v1.1.4
 - Added gradual cloud-cover formation and dissipation with a slow response to changing atmospheric cover.
 - Added continuously evolving low-amplitude cloud contours and subtle cloud-body expansion/contraction.

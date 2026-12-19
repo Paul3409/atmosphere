@@ -13,6 +13,8 @@ import de.paul3409.atmosphere.network.AtmosphereWeatherPayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -40,16 +42,19 @@ public final class AtmosphereCloudRenderer {
     private static final double CELL_SIZE = 176.0;
     private static final int LATITUDE_SEGMENTS = 8;
     private static final int LONGITUDE_SEGMENTS = 12;
-    private static final double WIND_BLOCKS_PER_TICK_PER_MPS = 0.008;
+    private static final double WIND_BLOCKS_PER_TICK_PER_MPS = 0.05;
     private static final Map<CellKey, CloudCell> CLOUD_CELLS = new HashMap<>();
 
     private static ClientLevel activeLevel;
     private static long lastSimulationTick = Long.MIN_VALUE;
     private static double fieldWindX;
     private static double fieldWindZ;
-    private static double fieldOffsetX;
-    private static double fieldOffsetZ;
-    private static double fieldShearX, fieldShearZ, fieldCover, cloudEvolutionPhase;
+    private static double fieldWindMidX, fieldWindMidZ;
+    private static double fieldWindHighX, fieldWindHighZ;
+    private static double fieldOffsetX, fieldOffsetZ;
+    private static double fieldMidOffsetX, fieldMidOffsetZ;
+    private static double fieldHighOffsetX, fieldHighOffsetZ;
+    private static double fieldCover, cloudEvolutionPhase;
 
     private AtmosphereCloudRenderer() {}
 
@@ -67,7 +72,9 @@ public final class AtmosphereCloudRenderer {
         AtmosphereWeatherPayload weather = AtmosphereClientWeather.get();
         if (weather == null) return;
 
-        double cover = clamp(weather.cloudCover()
+        double terrainCloudBoost = Math.max(0.0, weather.orographicLift()) * 0.055
+                - Math.max(0.0, -weather.orographicLift()) * 0.035;
+        double cover = clamp((weather.cloudCover() + terrainCloudBoost)
                 * AtmosphereClientSettings.getCloudDensityPercent() / 100.0, 0.0, 1.0);
         
 
@@ -93,7 +100,8 @@ public final class AtmosphereCloudRenderer {
 
         for (VisibleCloud visible : visibleClouds) {
             renderCloudCluster(buffer, cameraRelative, visible.cell(), weather, visible.opacity(),
-                    sun, fieldOffsetX, fieldOffsetZ, fieldShearX, fieldShearZ);
+                    sun, fieldOffsetX, fieldOffsetZ, fieldMidOffsetX, fieldMidOffsetZ,
+                    fieldHighOffsetX, fieldHighOffsetZ);
         }
 
         MeshData mesh = buffer.build();
@@ -132,6 +140,10 @@ public final class AtmosphereCloudRenderer {
             lastSimulationTick = level.getGameTime();
             fieldWindX = weather.windX();
             fieldWindZ = weather.windZ();
+            fieldWindMidX = weather.windMidX();
+            fieldWindMidZ = weather.windMidZ();
+            fieldWindHighX = weather.windHighX();
+            fieldWindHighZ = weather.windHighZ();
             fieldCover = targetCover;
         }
 
@@ -142,18 +154,25 @@ public final class AtmosphereCloudRenderer {
             double windBlend = 1.0 - Math.exp(-stepTicks / 180.0);
             fieldWindX += (weather.windX() - fieldWindX) * windBlend;
             fieldWindZ += (weather.windZ() - fieldWindZ) * windBlend;
-            fieldCover += (targetCover - fieldCover) * (1.0 - Math.exp(-stepTicks / 260.0));
+            fieldWindMidX += (weather.windMidX() - fieldWindMidX) * windBlend;
+            fieldWindMidZ += (weather.windMidZ() - fieldWindMidZ) * windBlend;
+            fieldWindHighX += (weather.windHighX() - fieldWindHighX) * windBlend;
+            fieldWindHighZ += (weather.windHighZ() - fieldWindHighZ) * windBlend;
+            fieldCover += (targetCover - fieldCover) * (1.0 - Math.exp(-stepTicks / 360.0));
             double speedScale = AtmosphereClientSettings.getCloudWindPercent() / 100.0;
             double gustScale = AtmosphereClientSettings.getWindGustPercent() / 100.0;
-            double shearScale = AtmosphereClientSettings.getVerticalWindShearPercent() / 100.0;
             double gustPhase = currentTick * 0.013;
-            double gust = Math.sin(gustPhase) * 0.22 * gustScale + Math.sin(gustPhase * 0.37 + 1.7) * 0.10 * gustScale;
-            fieldOffsetX += fieldWindX * (1.0 + gust) * WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * stepTicks;
-            fieldOffsetZ += fieldWindZ * (1.0 + gust) * WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * stepTicks;
-            double highWindX = fieldWindX * 1.16 - fieldWindZ * 0.18;
-            double highWindZ = fieldWindZ * 1.16 + fieldWindX * 0.18;
-            fieldShearX += (highWindX - fieldWindX) * WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * shearScale * stepTicks;
-            fieldShearZ += (highWindZ - fieldWindZ) * WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * shearScale * stepTicks;
+            double gust = Math.sin(gustPhase) * 0.22 * gustScale
+                    + Math.sin(gustPhase * 0.37 + 1.7) * 0.10 * gustScale;
+            double midGust = Math.sin(gustPhase * 0.81 + 1.1) * 0.17 * gustScale;
+            double highGust = Math.sin(gustPhase * 0.63 + 2.4) * 0.14 * gustScale;
+            double dt = WIND_BLOCKS_PER_TICK_PER_MPS * speedScale * stepTicks;
+            fieldOffsetX += fieldWindX * (1.0 + gust) * dt;
+            fieldOffsetZ += fieldWindZ * (1.0 + gust) * dt;
+            fieldMidOffsetX += fieldWindMidX * (1.0 + midGust) * dt;
+            fieldMidOffsetZ += fieldWindMidZ * (1.0 + midGust) * dt;
+            fieldHighOffsetX += fieldWindHighX * (1.0 + highGust) * dt;
+            fieldHighOffsetZ += fieldWindHighZ * (1.0 + highGust) * dt;
             lastSimulationTick = currentTick;
         }
 
@@ -172,14 +191,78 @@ public final class AtmosphereCloudRenderer {
         }
 
         double cloudRange = CELL_SIZE * (renderRadius + 1.65);
+        // Each cell samples a deterministic spatial wind perturbation layered on
+        // top of the three atmospheric wind levels. This prevents a rigid cloud sheet.
+        if (elapsed > 0L) {
+            double dt = WIND_BLOCKS_PER_TICK_PER_MPS
+                    * AtmosphereClientSettings.getCloudWindPercent() / 100.0 * Math.min(elapsed, 1200L);
+            for (CloudCell cell : CLOUD_CELLS.values()) {
+                double altitude = (unit(mix(cell.seed + 53L)) > 0.72) ? 0.82
+                        : (unit(mix(cell.seed + 53L)) > 0.36 ? 0.48 : 0.16);
+                double wx = altitude < 0.5
+                        ? fieldWindX + (fieldWindMidX - fieldWindX) * (altitude * 2.0)
+                        : fieldWindMidX + (fieldWindHighX - fieldWindMidX) * ((altitude - 0.5) * 2.0);
+                double wz = altitude < 0.5
+                        ? fieldWindZ + (fieldWindMidZ - fieldWindZ) * (altitude * 2.0)
+                        : fieldWindMidZ + (fieldWindHighZ - fieldWindMidZ) * ((altitude - 0.5) * 2.0);
+                if (currentTick % 20L == 0L) {
+                    cell.orographicLift = sampleOrographicLift(level, cell.x + cell.localOffsetX,
+                            cell.z + cell.localOffsetZ, wx, wz);
+                }
+                double terrainSpeed = 1.0 + Math.max(0.0, cell.orographicLift) * 0.10
+                        - Math.max(0.0, -cell.orographicLift) * 0.07;
+                double phase = currentTick * 0.007 + cell.x * 0.0013 + cell.z * 0.0017;
+                double crossFlow = Math.sin(phase) * 0.12 + Math.cos(phase * 0.43 + 0.8) * 0.06;
+                double localX = (wx - wz * crossFlow) * terrainSpeed;
+                double localZ = (wz + wx * crossFlow) * terrainSpeed;
+                double localSpeed = Math.sqrt(localX * localX + localZ * localZ);
+                double localAngle = Math.atan2(localZ, localX);
+                double wave = Math.sin(phase * 0.55 + unit(mix(cell.seed + 97L)) * 6.28)
+                        * (2.5 + Math.min(4.0, localSpeed * 0.20));
+                double crossWave = Math.cos(phase * 0.31 + unit(mix(cell.seed + 101L)) * 6.28) * 1.6;
+                // Analytic local offsets are deterministic in world time. A cell
+                // recreated after culling therefore reappears at the same position.
+                cell.localOffsetX = Math.cos(localAngle) * wave - Math.sin(localAngle) * crossWave;
+                cell.localOffsetZ = Math.sin(localAngle) * wave + Math.cos(localAngle) * crossWave;
+            }
+        }
+
         double keepDistanceSquared = cloudRange * cloudRange * 1.7;
         Iterator<Map.Entry<CellKey, CloudCell>> iterator = CLOUD_CELLS.entrySet().iterator();
         while (iterator.hasNext()) {
             CloudCell cell = iterator.next().getValue();
-            double dx = cell.x + fieldOffsetX - camera.x;
-            double dz = cell.z + fieldOffsetZ - camera.z;
+            double dx = cell.x + fieldOffsetX + cell.localOffsetX - camera.x;
+            double dz = cell.z + fieldOffsetZ + cell.localOffsetZ - camera.z;
             if (dx * dx + dz * dz > keepDistanceSquared) iterator.remove();
         }
+    }
+
+    /**
+     * Client-side terrain refinement for cloud cells over loaded chunks. The
+     * server sends the authoritative local atmospheric lift; this refinement
+     * adds visible windward/lee structure across the nearby rendered terrain
+     * without requesting or generating distant chunks.
+     */
+    private static double sampleOrographicLift(ClientLevel level, double x, double z,
+                                                double windX, double windZ) {
+        double speed = Math.sqrt(windX * windX + windZ * windZ);
+        if (speed < 0.15) return 0.0;
+        double ux = windX / speed;
+        double uz = windZ / speed;
+        int distance = 80;
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        int upX = bx - (int) Math.round(ux * distance);
+        int upZ = bz - (int) Math.round(uz * distance);
+        int downX = bx + (int) Math.round(ux * distance);
+        int downZ = bz + (int) Math.round(uz * distance);
+        BlockPos upPos = new BlockPos(upX, 0, upZ);
+        BlockPos downPos = new BlockPos(downX, 0, downZ);
+        if (!level.hasChunkAt(upPos) || !level.hasChunkAt(downPos)) return 0.0;
+        int up = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, upX, upZ);
+        int down = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, downX, downZ);
+        double slope = (down - up) / (double) (distance * 2);
+        return clamp(slope * speed * 0.62, -1.0, 1.0);
     }
 
     private static CloudCell createCell(long gridX, long gridZ, int dimensionSalt) {
@@ -198,8 +281,8 @@ public final class AtmosphereCloudRenderer {
         double cloudRange = CELL_SIZE * (AtmosphereClientSettings.getCloudRenderRadius() + 1.65);
         double rangeSquared = cloudRange * cloudRange;
         for (CloudCell cell : CLOUD_CELLS.values()) {
-            double dx = cell.x + fieldOffsetX - camera.x;
-            double dz = cell.z + fieldOffsetZ - camera.z;
+            double dx = cell.x + fieldOffsetX + cell.localOffsetX - camera.x;
+            double dz = cell.z + fieldOffsetZ + cell.localOffsetZ - camera.z;
             double distanceSquared = dx * dx + dz * dz;
             if (distanceSquared > rangeSquared) continue;
 
@@ -215,16 +298,43 @@ public final class AtmosphereCloudRenderer {
     private static void renderCloudCluster(BufferBuilder buffer, Matrix4f pose,
                                            CloudCell cell, AtmosphereWeatherPayload weather,
                                            float opacity, SunLight sun,
-                                           double offsetX, double offsetZ, double shearX, double shearZ) {
+                                           double offsetX, double offsetZ,
+                                           double midOffsetX, double midOffsetZ,
+                                           double highOffsetX, double highOffsetZ) {
         String type = chooseLocalCloudType(weather.cloudType(), cell.seed);
         double baseY = cloudBase(type) + AtmosphereClientSettings.getCloudHeightOffset()
+                + cell.orographicLift * 12.0
                 + (unit(mix(cell.seed + 61L)) - 0.5) * 18.0;
-        double altitudeFactor = clamp((baseY - 140.0) / 110.0, 0.0, 1.0);
+        double altitudeFactor = clamp((baseY - 130.0) / 125.0, 0.0, 1.0);
+        double offsetXAtHeight = altitudeFactor < 0.5
+                ? offsetX + (midOffsetX - offsetX) * (altitudeFactor * 2.0)
+                : midOffsetX + (highOffsetX - midOffsetX) * ((altitudeFactor - 0.5) * 2.0);
+        double offsetZAtHeight = altitudeFactor < 0.5
+                ? offsetZ + (midOffsetZ - offsetZ) * (altitudeFactor * 2.0)
+                : midOffsetZ + (highOffsetZ - midOffsetZ) * ((altitudeFactor - 0.5) * 2.0);
+        double localWindX = altitudeFactor < 0.5
+                ? fieldWindX + (fieldWindMidX - fieldWindX) * (altitudeFactor * 2.0)
+                : fieldWindMidX + (fieldWindHighX - fieldWindMidX) * ((altitudeFactor - 0.5) * 2.0);
+        double localWindZ = altitudeFactor < 0.5
+                ? fieldWindZ + (fieldWindMidZ - fieldWindZ) * (altitudeFactor * 2.0)
+                : fieldWindMidZ + (fieldWindHighZ - fieldWindMidZ) * ((altitudeFactor - 0.5) * 2.0);
         double gustPhase = cloudEvolutionPhase * 0.8 + unit(mix(cell.seed + 83L)) * Math.PI * 2.0;
         double localGust = Math.sin(gustPhase) * 2.2 * AtmosphereClientSettings.getWindGustPercent() / 100.0;
-        double x = cell.x + offsetX + shearX * altitudeFactor + Math.cos(cell.heading) * localGust;
-        double z = cell.z + offsetZ + shearZ * altitudeFactor + Math.sin(cell.heading) * localGust;
-        double scale = cell.scale * (1.0 + Math.sin(cloudEvolutionPhase + unit(mix(cell.seed + 89L)) * 6.28) * 0.018);
+        double spatialFlow = Math.sin(cell.x * 0.0011 + cell.z * 0.0017 + cloudEvolutionPhase * 0.7);
+        double x = cell.x + offsetXAtHeight + cell.localOffsetX + Math.cos(cell.heading) * localGust
+                + spatialFlow * 1.4;
+        double z = cell.z + offsetZAtHeight + cell.localOffsetZ + Math.sin(cell.heading) * localGust
+                - spatialFlow * 1.1;
+        double windSpeed = Math.sqrt(localWindX * localWindX + localWindZ * localWindZ);
+        double heading = windSpeed > 0.12 ? Math.atan2(localWindZ, localWindX) : cell.heading;
+        double upperHeading = Math.sqrt(fieldWindHighX * fieldWindHighX + fieldWindHighZ * fieldWindHighZ) > 0.12
+                ? Math.atan2(fieldWindHighZ, fieldWindHighX) : heading;
+        double growth = clamp(weather.cloudGrowth() + Math.max(0.0, cell.orographicLift) * 0.20
+                - Math.max(0.0, -cell.orographicLift) * 0.12, 0.0, 1.0);
+        double stormEnergy = clamp(weather.stormEnergy(), 0.0, 1.0);
+        opacity *= (float) clamp(0.96 + cell.orographicLift * 0.18, 0.72, 1.08);
+        double scale = cell.scale * (0.90 + growth * 0.12 + stormEnergy * 0.035)
+                * (1.0 + Math.sin(cloudEvolutionPhase + unit(mix(cell.seed + 89L)) * 6.28) * 0.022);
         double width = (68.0 + unit(mix(cell.seed + 67L)) * 44.0) * scale;
         double depth = (54.0 + unit(mix(cell.seed + 71L)) * 38.0) * scale;
         float precipitation = (float) clamp(weather.precipitationPotential(), 0.0, 1.0);
@@ -240,7 +350,7 @@ public final class AtmosphereCloudRenderer {
             case "Nimbostratus" -> renderStratus(buffer, pose, x, baseY - 5.0, z,
                     width * 1.22, depth * 1.18, seed, palette, opacity, heading, sun, true);
             case "Cumulonimbus" -> renderCumulonimbus(buffer, pose, x, baseY, z,
-                    width, depth, seed, palette, opacity, heading, sun);
+                    width, depth, seed, palette, opacity, heading, sun, stormEnergy, upperHeading);
             case "Stratocumulus" -> renderStratocumulus(buffer, pose, x, baseY, z,
                     width, depth, seed, palette, opacity, heading, sun);
             default -> renderCumulus(buffer, pose, x, baseY, z,
@@ -348,8 +458,9 @@ public final class AtmosphereCloudRenderer {
     private static void renderCumulonimbus(BufferBuilder buffer, Matrix4f pose,
                                            double x, double y, double z, double width, double depth,
                                            long seed, CloudPalette palette, float opacity,
-                                           double heading, SunLight sun) {
-        ellipsoid(buffer, pose, x, y + 4.0, z, width * 0.55, 22.0, depth * 0.55,
+                                           double heading, SunLight sun, double stormEnergy, double upperHeading) {
+        double tower = 30.0 + stormEnergy * 42.0;
+        ellipsoid(buffer, pose, x, y + 4.0, z, width * 0.55, 22.0 + stormEnergy * 8.0, depth * 0.55,
                 seed + 501L, palette, opacity * 0.98F, heading, sun, 0.045);
         for (int i = 0; i < 5; i++) {
             long puffSeed = seed + 520L + i * 17L;
@@ -357,13 +468,15 @@ public final class AtmosphereCloudRenderer {
             double spread = 0.18 + unit(mix(puffSeed + 1L)) * 0.20;
             double cx = x + Math.cos(angle) * width * spread;
             double cz = z + Math.sin(angle) * depth * spread;
-            double cy = y + 23.0 + unit(mix(puffSeed + 2L)) * 42.0;
-            ellipsoid(buffer, pose, cx, cy, cz, width * 0.29, 29.0, depth * 0.29,
+            double cy = y + 23.0 + unit(mix(puffSeed + 2L)) * tower;
+            ellipsoid(buffer, pose, cx, cy, cz, width * 0.29, 29.0 + stormEnergy * 12.0, depth * 0.29,
                     puffSeed, palette, opacity * 0.94F, heading, sun, 0.065);
         }
         // Wind-sheared anvil top: a broad, flatter cap at the upper cloud level.
-        ellipsoid(buffer, pose, x + Math.cos(heading) * width * 0.18, y + 66.0,
-                z + Math.sin(heading) * depth * 0.18, width * 1.12, 12.0, depth * 0.72,
+        double anvilReach = width * (0.16 + stormEnergy * 0.48);
+        ellipsoid(buffer, pose, x + Math.cos(upperHeading) * anvilReach, y + 66.0 + stormEnergy * 12.0,
+                z + Math.sin(upperHeading) * anvilReach, width * (1.02 + stormEnergy * 0.50),
+                12.0 + stormEnergy * 4.0, depth * (0.70 + stormEnergy * 0.18),
                 seed + 599L, palette, opacity * 0.91F, heading, sun, 0.035);
         ellipsoid(buffer, pose, x, y - 8.0, z, width * 0.66, 10.0, depth * 0.63,
                 seed + 601L, palette, opacity * 0.88F, heading, sun, 0.025);
@@ -506,8 +619,10 @@ public final class AtmosphereCloudRenderer {
         fieldWindZ = 0.0;
         fieldOffsetX = 0.0;
         fieldOffsetZ = 0.0;
-        fieldShearX = 0.0;
-        fieldShearZ = 0.0;
+        fieldWindMidX = fieldWindMidZ = 0.0;
+        fieldWindHighX = fieldWindHighZ = 0.0;
+        fieldMidOffsetX = fieldMidOffsetZ = 0.0;
+        fieldHighOffsetX = fieldHighOffsetZ = 0.0;
         fieldCover = 0.0;
         cloudEvolutionPhase = 0.0;
     }
@@ -524,6 +639,9 @@ public final class AtmosphereCloudRenderer {
         private final double heading;
         private double x;
         private double z;
+        private double localOffsetX;
+        private double localOffsetZ;
+        private double orographicLift;
 
         private CloudCell(long seed, double x, double z, double scale, double heading) {
             this.seed = seed;
