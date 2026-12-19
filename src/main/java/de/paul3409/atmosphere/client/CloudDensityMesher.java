@@ -339,13 +339,13 @@ public final class CloudDensityMesher {
         return hash(a, b, seed, seed + 1);
     }
 
-    private static double shellAlpha(double iso) {
+    private static float shellAlpha(double iso) {
         return iso < 0.45 ? SHELL_ALPHA[0] : SHELL_ALPHA[1];
     }
 
-    private static double daylight(long dayTime) {
+    private static float daylight(long dayTime) {
         long time = Math.floorMod(dayTime, 24_000L);
-        return 0.58 + Math.max(0.0, Math.sin(time / 24_000.0 * Math.PI * 2.0)) * 0.42;
+        return (float) (0.58 + Math.max(0.0, Math.sin(time / 24_000.0 * Math.PI * 2.0)) * 0.42);
     }
 
     private static int index(int x, int y, int z, int sy, int sz) {
