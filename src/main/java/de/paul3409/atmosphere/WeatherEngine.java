@@ -14,6 +14,7 @@ public final class WeatherEngine {
     private double cloudiness;
     private double humidity;
     private double windSpeedKmh;
+    private double airMassTemperatureInfluence;
     private WeatherState.WindDirection windDirection;
     private WeatherState latest;
 
@@ -31,6 +32,9 @@ public final class WeatherEngine {
         this.cloudiness = savedState.cloudiness();
         this.humidity = savedState.relativeHumidity();
         this.windSpeedKmh = savedState.windSpeedKmh();
+        this.airMassTemperatureInfluence = savedState.temperatureCelsius()
+            - (9.0 + 12.0 * Math.cos(2.0 * Math.PI * (Math.floorDiv(savedState.gameTime(), 24_000L) - 18.0) / 48.0)
+            + 5.0 * Math.cos(2.0 * Math.PI * (Math.floorMod(savedState.gameTime(), 24_000L) - 15_000.0) / 24_000.0));
         this.windDirection = savedState.windDirection();
     }
 
@@ -68,8 +72,9 @@ public final class WeatherEngine {
         windSpeedKmh = approach(windSpeedKmh, windTarget, 0.35);
         if (random.nextDouble() < 0.22) windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
         double gust = Math.min(140.0, windSpeedKmh + 2.0 + random.nextDouble() * 8.0);
-        double airMassTemperature = airMassBelt * 10.0;
-        double temperature = 9.0 + seasonalCycle + dailyCycle + airMassTemperature
+        double airMassTemperatureTarget = airMassBelt * 10.0;
+        airMassTemperatureInfluence = approach(airMassTemperatureInfluence, airMassTemperatureTarget, 0.35);
+        double temperature = 9.0 + seasonalCycle + dailyCycle + airMassTemperatureInfluence
             - cloudiness * 1.4 - (humidity > 0.85 ? 1.0 : 0.0);
 
         WeatherState.PressureSystem pressureSystem = pressureHpa <= 1007.0
