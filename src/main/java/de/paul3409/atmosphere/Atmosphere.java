@@ -64,7 +64,7 @@ public final class Atmosphere {
         }
         if (event.getServer().getTickCount() % 20 == 0 && worldData != null) {
             for (ServerPlayer player : overworld.players()) {
-                WeatherNetwork.send(player, worldData.state(), worldData.dailyMinimum(), worldData.dailyMaximum());
+                WeatherNetwork.send(player, worldData.state(), worldData.dailyMinimum(), worldData.dailyMaximum(), worldData.updateCount());
             }
         }
         if (event.getServer().getTickCount() % 4 == 0 && worldData != null) {
