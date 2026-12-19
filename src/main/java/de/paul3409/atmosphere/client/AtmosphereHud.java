@@ -22,7 +22,7 @@ public final class AtmosphereHud {
         int x = 8;
         int y = 8;
         int width = 186;
-        int height = 91;
+        int height = 105;
         int accent = weather.weather().isConvective() ? 0xFFFF9A55 : 0xFF78C9F0;
 
         graphics.fill(x - 4, y - 4, x + width, y + height, 0xB80B1722);
@@ -39,6 +39,10 @@ public final class AtmosphereHud {
                 "Wind %s %.1f m/s   Precip %.1f mm/h", weather.windDirection(),
                 weather.windSpeed(), weather.precipitationMmPerHour()),
                 x + 4, y + 56, 0xFFD4E4ED, false);
-        graphics.drawString(minecraft.font, "H HUD   R Radar   M Settings", x + 4, y + 73, 0xFF91A9B8, false);
+        String cloudStatus = AtmosphereCloudRenderer.getRenderInvocations() == 0
+                ? "Cloud mesh: waiting for render"
+                : "Cloud mesh: " + AtmosphereCloudRenderer.getVisibleCellCount() + " cells";
+        graphics.drawString(minecraft.font, cloudStatus, x + 4, y + 73, 0xFF91A9B8, false);
+        graphics.drawString(minecraft.font, "H HUD   R Radar   M Settings", x + 4, y + 87, 0xFF91A9B8, false);
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — Cloud visibility fix
+
+- Fixed unbounded wind advection that moved regional cloud meshes thousands of blocks away as world age increased.
+- Replaced cumulative displacement with bounded wind-aligned sway while keeping cloud cells anchored to world regions.
+- Added cloud mesh cell diagnostics to the HUD to verify the render stage is submitting cloud geometry.
+
 ## 0.3.0 — Atmosphere and cloud rendering
 
 - Registered Atmosphere's Overworld dimension effects using Forge's RegisterDimensionSpecialEffectsEvent.

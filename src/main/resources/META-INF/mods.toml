@@ -4,7 +4,7 @@ license="MIT"
 
 [[mods]]
 modId="atmosphere"
-version="0.3.0"
+version="0.3.1"
 displayName="Atmosphere"
 authors="Paul3409"
 description='''

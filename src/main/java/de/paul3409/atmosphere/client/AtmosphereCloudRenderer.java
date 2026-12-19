@@ -26,8 +26,18 @@ public final class AtmosphereCloudRenderer {
     private static int cachedTileX = Integer.MIN_VALUE;
     private static int cachedTileZ = Integer.MIN_VALUE;
     private static long cachedTime = Long.MIN_VALUE;
+    private static volatile int visibleCellCount;
+    private static volatile long renderInvocations;
 
     private AtmosphereCloudRenderer() {}
+
+    public static int getVisibleCellCount() {
+        return visibleCellCount;
+    }
+
+    public static long getRenderInvocations() {
+        return renderInvocations;
+    }
 
     public static void render(ClientLevel level, int ticks, float partialTick,
                               Matrix4f pose, double camX, double camY, double camZ) {
@@ -41,17 +51,16 @@ public final class AtmosphereCloudRenderer {
             refreshField(level, playerTileX, playerTileZ, gameTime);
         }
 
-        boolean hasCloudCells = false;
-        for (int row = 0; row < GRID && !hasCloudCells; row++) {
+        int cloudCells = 0;
+        for (int row = 0; row < GRID; row++) {
             for (int column = 0; column < GRID; column++) {
                 WeatherSnapshot sample = FIELD[row][column];
-                if (sample != null && sample.cloudCover() >= 0.13) {
-                    hasCloudCells = true;
-                    break;
-                }
+                if (sample != null && sample.cloudCover() >= 0.13) cloudCells++;
             }
         }
-        if (!hasCloudCells) return;
+        visibleCellCount = cloudCells;
+        renderInvocations++;
+        if (cloudCells == 0) return;
 
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -66,8 +75,14 @@ public final class AtmosphereCloudRenderer {
                 int tileZ = cachedTileZ + row - HALF_GRID;
                 double worldX = tileX * (double) SPACING + jitter(tileX, tileZ, 11) * 13.0;
                 double worldZ = tileZ * (double) SPACING + jitter(tileX, tileZ, 17) * 13.0;
-                worldX += sample.windX() * elapsed * 0.010;
-                worldZ += sample.windZ() * elapsed * 0.010;
+                // Cloud positions are world-anchored. Never multiply wind by total world age:
+                // that made clouds drift thousands of blocks away after a few in-game days.
+                // A small bounded sway gives the formations visible wind motion without runaway drift.
+                double windSpeed = Math.max(0.1, sample.windSpeed());
+                double swayPhase = elapsed * 0.0008 + tileX * 0.17 + tileZ * 0.13;
+                double sway = Math.sin(swayPhase) * (1.5 + Math.min(3.0, windSpeed * 0.12));
+                worldX += (sample.windX() / windSpeed) * sway;
+                worldZ += (sample.windZ() / windSpeed) * sway;
 
                 double baseY = cloudBase(sample.cloud());
                 double cover = sample.cloudCover();
