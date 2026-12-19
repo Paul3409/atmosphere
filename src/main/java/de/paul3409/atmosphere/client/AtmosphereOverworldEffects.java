@@ -20,7 +20,7 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
     @Override
     public boolean renderClouds(ClientLevel level, int ticks, float partialTick,
                                 PoseStack poseStack, double camX, double camY, double camZ,
-                                Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
+                                Matrix4f projectionMatrix) {
         AtmosphereCloudRenderer.render(level, ticks, partialTick, poseStack, camX, camY, camZ);
         // true tells Forge not to render the vanilla cloud sheet.
         return true;
