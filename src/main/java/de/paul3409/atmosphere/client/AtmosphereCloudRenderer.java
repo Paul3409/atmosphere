@@ -148,29 +148,31 @@ public final class AtmosphereCloudRenderer {
                 double average = (a00 + a10 + a11 + a01) * 0.25;
                 if (average < 0.025) continue;
 
-                double heightNoise = valueNoise(
-                        (p00.x + p11.x) * 0.0016 + elapsed * 0.00002,
-                        (p00.z + p11.z) * 0.0016, layer.seed() + 41);
-                double topOffset = (heightNoise - 0.5) * (solidSheet ? 4.5 : 10.0);
-                double baseOffset = (heightNoise - 0.5) * 2.2;
+                double base00 = layer.baseY() + surfaceOffset(p00.x, p00.z, layer, elapsed, 2.4);
+                double base10 = layer.baseY() + surfaceOffset(p10.x, p10.z, layer, elapsed, 2.4);
+                double base11 = layer.baseY() + surfaceOffset(p11.x, p11.z, layer, elapsed, 2.4);
+                double base01 = layer.baseY() + surfaceOffset(p01.x, p01.z, layer, elapsed, 2.4);
+                double topAmplitude = solidSheet ? 5.0 : 13.0;
+                double top00 = layer.topY() + surfaceOffset(p00.x, p00.z, layer, elapsed, topAmplitude);
+                double top10 = layer.topY() + surfaceOffset(p10.x, p10.z, layer, elapsed, topAmplitude);
+                double top11 = layer.topY() + surfaceOffset(p11.x, p11.z, layer, elapsed, topAmplitude);
+                double top01 = layer.topY() + surfaceOffset(p01.x, p01.z, layer, elapsed, topAmplitude);
 
                 float[] top = topColor(layer, weather, dayTime);
                 float[] underside = undersideColor(layer, weather, dayTime);
-                double baseY = layer.baseY() + baseOffset;
-                double topY = layer.topY() + topOffset;
 
                 emitQuad(buffer, pose,
-                        p00.x - camX, baseY - camY, p00.z - camZ,
-                        p01.x - camX, baseY - camY, p01.z - camZ,
-                        p11.x - camX, baseY - camY, p11.z - camZ,
-                        p10.x - camX, baseY - camY, p10.z - camZ,
+                        p00.x - camX, base00 - camY, p00.z - camZ,
+                        p01.x - camX, base01 - camY, p01.z - camZ,
+                        p11.x - camX, base11 - camY, p11.z - camZ,
+                        p10.x - camX, base10 - camY, p10.z - camZ,
                         underside, layer.opacity() * 0.90F,
                         a00, a01, a11, a10);
                 emitQuad(buffer, pose,
-                        p00.x - camX, topY - camY, p00.z - camZ,
-                        p10.x - camX, topY - camY, p10.z - camZ,
-                        p11.x - camX, topY - camY, p11.z - camZ,
-                        p01.x - camX, topY - camY, p01.z - camZ,
+                        p00.x - camX, top00 - camY, p00.z - camZ,
+                        p10.x - camX, top10 - camY, p10.z - camZ,
+                        p11.x - camX, top11 - camY, p11.z - camZ,
+                        p01.x - camX, top01 - camY, p01.z - camZ,
                         top, layer.opacity(),
                         a00, a10, a11, a01);
                 quads += 2;
@@ -352,6 +354,23 @@ public final class AtmosphereCloudRenderer {
             }
         }
         return quads;
+    }
+
+    /**
+     * Continuous world-space height noise. Shared vertices in neighbouring
+     * grid cells receive identical heights, removing visible tile seams.
+     */
+    private static double surfaceOffset(double worldX, double worldZ,
+                                        CloudLayer layer, double elapsed, double amplitude) {
+        double broad = valueNoise(
+                worldX * 0.0028 + elapsed * 0.000006,
+                worldZ * 0.0028 - elapsed * 0.000004,
+                layer.seed() + 67);
+        double fine = valueNoise(
+                worldX * 0.0095 - elapsed * 0.000003,
+                worldZ * 0.0095 + elapsed * 0.000005,
+                layer.seed() + 71);
+        return ((broad - 0.5) * 0.72 + (fine - 0.5) * 0.28) * amplitude * 2.0;
     }
 
     private static double cloudAlpha(double worldX, double worldZ,
