@@ -1,13 +1,30 @@
 package de.paul3409.atmosphere.client;
-import net.minecraft.client.Minecraft;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+import de.paul3409.atmosphere.Atmosphere;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-@Mod.EventBusSubscriber(modid="atmosphere",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
+
+/** Client-only mod-bus registration. */
+@Mod.EventBusSubscriber(modid = Atmosphere.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class AtmosphereClient {
- private AtmosphereClient(){}
- public static void register(){FMLJavaModLoadingContext.get().getModEventBus().addListener(AtmosphereClient::setup);}
- private static void setup(FMLClientSetupEvent e){e.enqueueWork(()->{AtmosphereKeyMappings.register();MinecraftForge.EVENT_BUS.register(new AtmosphereHud());});}
+    private AtmosphereClient() {}
+
+    @SubscribeEvent
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(AtmosphereKeyMappings.HUD);
+        event.register(AtmosphereKeyMappings.RADAR);
+        event.register(AtmosphereKeyMappings.SETTINGS);
+    }
+
+    @SubscribeEvent
+    public static void registerHudLayer(AddGuiOverlayLayersEvent event) {
+        event.getLayeredDraw().add(
+                ResourceLocation.fromNamespaceAndPath(Atmosphere.MOD_ID, "weather_hud"),
+                AtmosphereHud::render
+        );
+    }
 }

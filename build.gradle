@@ -3,18 +3,46 @@ plugins {
     id 'maven-publish'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
+
 group = 'de.paul3409'
-version = '1.0.0'
-archivesBaseName = 'atmosphere'
+version = '0.2.0'
+base { archivesName = 'atmosphere' }
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
 minecraft {
     mappings channel: 'official', version: '1.21.1'
     copyIdeResources = true
+
     runs {
-        configureEach { workingDirectory project.file('run'); property 'forge.logging.console.level', 'info'; mods { atmosphere { source sourceSets.main } } }
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'info'
+            mods { atmosphere { source sourceSets.main } }
+        }
         client {}
         server { args '--nogui' }
     }
 }
-dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.0' }
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.21.1-52.1.22'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    manifest {
+        attributes([
+            'Specification-Title'     : 'atmosphere',
+            'Specification-Vendor'    : 'Paul3409',
+            'Specification-Version'   : '1',
+            'Implementation-Title'    : project.name,
+            'Implementation-Version'  : project.version,
+            'Implementation-Vendor'   : 'Paul3409'
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

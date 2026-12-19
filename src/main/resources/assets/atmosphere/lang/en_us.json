@@ -1,1 +1,8 @@
-{"key.atmosphere.hud":"Toggle Weather HUD","key.atmosphere.radar":"Open Weather Radar","key.atmosphere.settings":"Weather Settings","screen.atmosphere.settings":"Atmosphere Settings","screen.atmosphere.radar":"Weather Radar"}
+{
+  "key.categories.atmosphere": "Atmosphere",
+  "key.atmosphere.hud": "Toggle Weather HUD",
+  "key.atmosphere.radar": "Open Weather Radar",
+  "key.atmosphere.settings": "Weather Settings",
+  "screen.atmosphere.settings": "Atmosphere Settings",
+  "screen.atmosphere.radar": "Atmosphere Radar"
+}
