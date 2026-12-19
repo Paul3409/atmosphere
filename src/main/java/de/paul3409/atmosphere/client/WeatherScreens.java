@@ -35,12 +35,12 @@ public final class WeatherScreens {
         protected AtmosphereScreen(String title) { super(Component.literal(title)); }
         protected int left() { return Math.max(12, width / 2 - Math.min(230, (width - 24) / 2)); }
         protected int right() { return Math.min(width - 12, width / 2 + Math.min(230, (width - 24) / 2)); }
-        protected int top() { return Math.max(12, height / 2 - 155); }
+        protected int top() { return Math.max(12, height / 2 - 170); }
         protected int panelWidth() { return right() - left(); }
         protected void shell(GuiGraphics g, String heading, String subtitle, String tab) {
             g.fill(0, 0, width, height, 0xB8071018);
             int l = left(), t = top(), r = right();
-            g.fill(l, t, r, Math.min(height - 12, t + 310), PANEL);
+            g.fill(l, t, r, Math.min(height - 12, t + 340), PANEL);
             g.fill(l, t, r, t + 3, ACCENT);
             g.fill(l, t + 43, r, t + 44, 0xFF344B59);
             g.drawString(font, "ATMOSPHERE  /  " + tab, l + 15, t + 10, ACCENT, false);
@@ -48,7 +48,7 @@ public final class WeatherScreens {
             g.drawString(font, subtitle, l + 15, t + 52, MUTED, false);
         }
         protected void navButtons() {
-            int y = Math.min(height - 32, top() + 278), x = left() + 14;
+            int y = Math.min(height - 32, top() + 308), x = left() + 14;
             addRenderableWidget(Button.builder(Component.literal("M · Einstellungen"), b -> openSettings()).bounds(x, y, 112, 20).build());
             addRenderableWidget(Button.builder(Component.literal("H · Wetterlage"), b -> openInfo()).bounds(x + 118, y, 104, 20).build());
             addRenderableWidget(Button.builder(Component.literal("R · Radar"), b -> openRadar()).bounds(x + 228, y, 82, 20).build());
