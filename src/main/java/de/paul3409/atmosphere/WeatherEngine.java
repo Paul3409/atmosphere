@@ -15,11 +15,12 @@ public final class WeatherEngine {
     private double cloudiness;
     private double humidity;
     private double windSpeedKmh;
+    private WeatherState.WindDirection windDirection;
     private WeatherState latest;
 
     public WeatherEngine(long worldSeed) {
         this(worldSeed, new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
-            WeatherState.Precipitation.NONE, 0.0), 0L);
+            WeatherState.WindDirection.WEST, WeatherState.Precipitation.NONE, 0.0), 0L);
     }
 
     public WeatherEngine(long worldSeed, WeatherState savedState, long savedUpdateCount) {
@@ -30,6 +31,7 @@ public final class WeatherEngine {
         this.cloudiness = savedState.cloudiness();
         this.humidity = savedState.relativeHumidity();
         this.windSpeedKmh = savedState.windSpeedKmh();
+        this.windDirection = savedState.windDirection();
     }
 
     /** Advances one simulation interval; called every 200 server ticks. */
@@ -54,6 +56,9 @@ public final class WeatherEngine {
         double windTarget = clamp(4.0 + Math.max(0.0, 1013.0 - pressureHpa) * 0.75
             + Math.abs(pressureTarget - pressureHpa) * 0.45, 0.0, 95.0);
         windSpeedKmh = approach(windSpeedKmh, windTarget, 0.35);
+        if (random.nextDouble() < 0.22) {
+            windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
+        }
         double gust = Math.min(140.0, windSpeedKmh + 2.0 + random.nextDouble() * 8.0);
         double temperature = 9.0 + seasonalCycle + dailyCycle - cloudiness * 1.4
             - (humidity > 0.85 ? 1.0 : 0.0);
@@ -66,7 +71,7 @@ public final class WeatherEngine {
                 ? WeatherState.Precipitation.SNOW : WeatherState.Precipitation.RAIN;
         }
         latest = new WeatherState(gameTime, pressureHpa, cloudiness, humidity, temperature,
-            windSpeedKmh, gust, precipitation, intensity);
+            windSpeedKmh, gust, windDirection, precipitation, intensity);
         return latest;
     }
 
