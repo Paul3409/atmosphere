@@ -103,7 +103,7 @@ public final class AtmosphereSettingsScreen extends Screen {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, height / 2 - 127, 0xFFFFFF);
         graphics.drawCenteredString(font, "Custom clouds replace vanilla clouds in the Overworld.",
-                width / 2, height / 2 + 88, 0xFFB4C7D3);
+                width / 2, height / 2 + 108, 0xFFB4C7D3);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
