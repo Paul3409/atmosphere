@@ -67,7 +67,8 @@ public final class WeatherEngine {
 
         long day = Math.floorDiv(gameTime, 24_000L);
         long timeOfDay = Math.floorMod(gameTime, 24_000L);
-        double seasonalCycle = 12.0 * Math.cos(2.0 * Math.PI * (day - 18.0) / 48.0);
+        double seasonalCycle = new SeasonCalendar(SeasonCalendar.DEFAULT_DAYS_PER_YEAR)
+            .seasonalTemperatureOffset(day);
         double dailyCycle = 5.0 * Math.cos(2.0 * Math.PI * (timeOfDay - 15_000.0) / 24_000.0);
         double windTarget = clamp(4.0 + Math.max(0.0, 1013.0 - pressureHpa) * 0.75
             + Math.abs(pressureGap) * 0.45, 0.0, 95.0);

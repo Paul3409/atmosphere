@@ -1,0 +1,55 @@
+package de.paul3409.atmosphere;
+
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+class SeasonCalendarTest {
+    @Test
+    void defaultYearHasFourTwelveDaySeasonsAndThreeFourDayPhases() {
+        SeasonCalendar calendar = new SeasonCalendar(48);
+        assertEquals(SeasonCalendar.Season.SPRING, calendar.date(0).season());
+        assertEquals(SeasonCalendar.Phase.EARLY, calendar.date(0).phase());
+        assertEquals(SeasonCalendar.Phase.MID, calendar.date(4).phase());
+        assertEquals(SeasonCalendar.Phase.LATE, calendar.date(8).phase());
+        assertEquals(SeasonCalendar.Season.SUMMER, calendar.date(12).season());
+        assertEquals(SeasonCalendar.Season.AUTUMN, calendar.date(24).season());
+        assertEquals(SeasonCalendar.Season.WINTER, calendar.date(36).season());
+    }
+
+    @Test
+    void supportsAllPlannedYearLengthPresets() {
+        for (int days : new int[] {24, 48, 72, 96}) {
+            SeasonCalendar calendar = new SeasonCalendar(days);
+            assertEquals(days, calendar.daysPerYear());
+            assertEquals(SeasonCalendar.Season.SPRING, calendar.date(0).season());
+            assertEquals(SeasonCalendar.Season.SUMMER, calendar.date(days / 4L).season());
+            assertEquals(SeasonCalendar.Season.AUTUMN, calendar.date(days / 2L).season());
+            assertEquals(SeasonCalendar.Season.WINTER, calendar.date(3L * days / 4L).season());
+        }
+    }
+
+    @Test
+    void wrapsAcrossYearBoundariesIncludingNegativeDays() {
+        SeasonCalendar calendar = new SeasonCalendar(48);
+        assertEquals(calendar.date(0), calendar.date(48));
+        assertEquals(calendar.date(47), calendar.date(-1));
+    }
+
+    @Test
+    void customYearMustHaveFourEqualSeasons() {
+        assertDoesNotThrow(() -> new SeasonCalendar(120));
+        assertThrows(IllegalArgumentException.class, () -> new SeasonCalendar(0));
+        assertThrows(IllegalArgumentException.class, () -> new SeasonCalendar(50));
+        assertThrows(IllegalArgumentException.class, () -> new SeasonCalendar(4_004));
+    }
+
+    @Test
+    void annualTemperatureCurveIsSmoothAndSeasonallyCorrect() {
+        SeasonCalendar calendar = new SeasonCalendar(48);
+        assertTrue(calendar.seasonalTemperatureOffset(18)
+            > calendar.seasonalTemperatureOffset(42));
+        double beforeWrap = calendar.seasonalTemperatureOffset(47);
+        double afterWrap = calendar.seasonalTemperatureOffset(48);
+        assertTrue(Math.abs(afterWrap - beforeWrap) < 2.0);
+    }
+}
