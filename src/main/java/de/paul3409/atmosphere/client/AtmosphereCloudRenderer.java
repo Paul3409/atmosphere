@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import de.paul3409.atmosphere.weather.CloudType;
@@ -31,7 +30,7 @@ public final class AtmosphereCloudRenderer {
     private AtmosphereCloudRenderer() {}
 
     public static void render(ClientLevel level, int ticks, float partialTick,
-                              PoseStack poseStack, double camX, double camY, double camZ) {
+                              Matrix4f pose, double camX, double camY, double camZ) {
         if (!AtmosphereClientState.customCloudsEnabled) return;
 
         int playerTileX = Math.floorDiv((int) Math.floor(camX), SPACING);
@@ -42,7 +41,6 @@ public final class AtmosphereCloudRenderer {
             refreshField(level, playerTileX, playerTileZ, gameTime);
         }
 
-        // Do not open a Tesselator buffer unless there is geometry to submit.
         boolean hasCloudCells = false;
         for (int row = 0; row < GRID && !hasCloudCells; row++) {
             for (int column = 0; column < GRID; column++) {
@@ -57,7 +55,6 @@ public final class AtmosphereCloudRenderer {
 
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        Matrix4f pose = poseStack.last().pose();
         double elapsed = gameTime + partialTick;
 
         for (int row = 0; row < GRID; row++) {

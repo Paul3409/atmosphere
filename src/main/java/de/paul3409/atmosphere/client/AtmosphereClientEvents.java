@@ -10,13 +10,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Client-side sampling, precipitation and storm effect driver. */
+/** Client-side sampling, precipitation, storm and cloud-stage driver. */
 @Mod.EventBusSubscriber(modid = Atmosphere.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class AtmosphereClientEvents {
     private AtmosphereClientEvents() {}
@@ -26,7 +26,7 @@ public final class AtmosphereClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
 
         Minecraft minecraft = Minecraft.getInstance();
-        ClientLevel level = minecraft.level;
+        var level = minecraft.level;
         LocalPlayer player = minecraft.player;
         if (level == null || player == null) return;
 
@@ -53,7 +53,18 @@ public final class AtmosphereClientEvents {
         AtmosphereStormEffects.tick(level, player, current);
     }
 
-    private static void spawnPrecipitation(ClientLevel level, LocalPlayer player, WeatherSnapshot weather) {
+    @SubscribeEvent
+    public static void renderCloudsAtSkyStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null) return;
+        var cameraPosition = event.getCamera().getPosition();
+        AtmosphereCloudRenderer.render(minecraft.level, event.getRenderTick(), event.getPartialTick(),
+                event.getPoseStack(), cameraPosition.x, cameraPosition.y, cameraPosition.z);
+    }
+
+    private static void spawnPrecipitation(net.minecraft.client.multiplayer.ClientLevel level,
+                                           LocalPlayer player, WeatherSnapshot weather) {
         if (!AtmosphereClientState.precipitationEnabled || weather.precipitation() < 0.10
                 || !weather.weather().hasPrecipitation()) {
             return;

@@ -8,10 +8,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/**
- * Overworld dimension effects that retain the vanilla sky and fog, but replace
- * the vanilla cloud and precipitation passes with Atmosphere's own renderers.
- */
+/** Keeps vanilla sky/fog but tells Forge not to render vanilla clouds or precipitation. */
 public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
     public AtmosphereOverworldEffects() {
         super(192.0F, true, SkyType.NORMAL, false, false);
@@ -21,15 +18,14 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
     public boolean renderClouds(ClientLevel level, int ticks, float partialTick,
                                 PoseStack poseStack, double camX, double camY, double camZ,
                                 Matrix4f projectionMatrix) {
-        AtmosphereCloudRenderer.render(level, ticks, partialTick, poseStack, camX, camY, camZ);
-        // true tells Forge not to render the vanilla cloud sheet.
+        // AtmosphereCloudRenderer draws at RenderLevelStageEvent.Stage.AFTER_SKY.
+        // true prevents the vanilla cloud sheet from being rendered.
         return true;
     }
 
     @Override
     public boolean renderSnowAndRain(ClientLevel level, int ticks, float partialTick,
                                      LightTexture lightTexture, double camX, double camY, double camZ) {
-        // Vanilla precipitation is suppressed; local Atmosphere particles own this pass.
         return true;
     }
 
