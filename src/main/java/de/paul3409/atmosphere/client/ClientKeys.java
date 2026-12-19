@@ -5,12 +5,11 @@ import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.api.distmarker.Dist;
 import org.lwjgl.glfw.GLFW;
 
-/** Client-only M/H/R key bindings and screen dispatch. */
+/** Client-only M/H/R key bindings. */
 @EventBusSubscriber(modid = "atmosphere", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientKeys {
     private static KeyMapping settings;
@@ -27,11 +26,10 @@ public final class ClientKeys {
         event.register(settings);
         event.register(info);
         event.register(radar);
-        NeoForge.EVENT_BUS.register(ClientKeys.class);
+        NeoForge.EVENT_BUS.register(new ClientKeyHandler());
     }
 
-    @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    static void handleKeyClicks() {
         if (settings != null && settings.consumeClick()) WeatherScreens.openSettings();
         if (info != null && info.consumeClick()) WeatherScreens.openInfo();
         if (radar != null && radar.consumeClick()) WeatherScreens.openRadar();
