@@ -23,6 +23,6 @@ public final class WeatherNetwork {
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, WeatherState state) {
-        PacketDistributor.sendToPlayer(player, WeatherSyncPayload.from(state));
+        PacketDistributor.sendToPlayer(player, WeatherSyncPayload.from(state, Atmosphere.controlMode()));
     }
 }
