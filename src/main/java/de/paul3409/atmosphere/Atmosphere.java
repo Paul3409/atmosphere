@@ -3,6 +3,7 @@ package de.paul3409.atmosphere;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -18,14 +19,14 @@ public final class Atmosphere {
     private WeatherWorldData worldData;
     private long activeWorldSeed = Long.MIN_VALUE;
 
-    public Atmosphere() {
+    public Atmosphere(net.neoforged.bus.api.IEventBus modEventBus) {
+        ParticleRegistry.PARTICLE_TYPES.register(modEventBus);
         NeoForge.EVENT_BUS.register(this);
         LOGGER.info("Atmosphere weather system initialized.");
     }
 
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
-        if (event.getServer().getTickCount() % 200 != 0) return;
         ServerLevel overworld = event.getServer().overworld();
         long seed = overworld.getSeed();
 
@@ -36,15 +37,44 @@ public final class Atmosphere {
             LOGGER.info("Atmosphere simulation loaded for world; persisted updates={}", worldData.updateCount());
         }
 
-        WeatherState state = weatherEngine.update(overworld.getDayTime());
-        worldData.setState(state, weatherEngine.updateCount());
-        if (weatherEngine.shouldLogStatus()) {
-            LOGGER.info("Atmosphere: pressure={} hPa, cloudiness={}%, humidity={}%, wind={} km/h, precipitation={}",
-                Math.round(state.pressureHpa()),
-                Math.round(state.cloudiness() * 100.0),
-                Math.round(state.relativeHumidity() * 100.0),
-                Math.round(state.windSpeedKmh()),
-                state.precipitation());
+        if (event.getServer().getTickCount() % 200 == 0) {
+            WeatherState state = weatherEngine.update(overworld.getDayTime());
+            worldData.setState(state, weatherEngine.updateCount());
+            if (weatherEngine.shouldLogStatus()) {
+                LOGGER.info("Atmosphere: pressure={} hPa, cloudiness={}%, humidity={}%, wind={} km/h, precipitation={}",
+                    Math.round(state.pressureHpa()),
+                    Math.round(state.cloudiness() * 100.0),
+                    Math.round(state.relativeHumidity() * 100.0),
+                    Math.round(state.windSpeedKmh()),
+                    state.precipitation());
+            }
+        }
+
+        if (event.getServer().getTickCount() % 4 == 0 && worldData != null) {
+            spawnWeatherParticles(overworld, worldData.state());
+        }
+    }
+
+    private static void spawnWeatherParticles(ServerLevel level, WeatherState weather) {
+        if (weather.precipitation() == WeatherState.Precipitation.NONE
+            || weather.precipitationIntensity() <= 0.02) return;
+
+        var particle = weather.precipitation() == WeatherState.Precipitation.SNOW
+            ? ParticleRegistry.SNOW.get() : ParticleRegistry.RAIN.get();
+        double intensity = WeatherParticleMath.intensity(weather.precipitationIntensity());
+        double windX = WeatherParticleMath.windDrift(weather.windSpeedKmh());
+        double windZ = 0.0;
+
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator() || !level.canSeeSky(player.blockPosition())) continue;
+            int count = WeatherParticleMath.particlesPerBurst(intensity);
+            for (int i = 0; i < count; i++) {
+                double x = player.getX() + level.random.nextDouble() * 24.0 - 12.0;
+                double z = player.getZ() + level.random.nextDouble() * 24.0 - 12.0;
+                double y = player.getY() + 5.0 + level.random.nextDouble() * 8.0;
+                double fall = -WeatherParticleMath.fallSpeed(weather.precipitation(), intensity);
+                level.sendParticles(particle, x, y, z, 1, windX, fall, windZ, 0.025);
+            }
         }
     }
 }
