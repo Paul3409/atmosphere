@@ -10,10 +10,12 @@ public final class AtmosphereHud {
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!AtmosphereClientState.hudVisible || minecraft.player == null || minecraft.level == null) {
-            return;
-        }
+        if (minecraft.player == null || minecraft.level == null) return;
 
+        AtmosphereStormEffects.renderFlash(graphics,
+                minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight());
+
+        if (!AtmosphereClientState.hudVisible) return;
         WeatherSnapshot weather = AtmosphereClientState.current();
         if (weather == null) return;
 

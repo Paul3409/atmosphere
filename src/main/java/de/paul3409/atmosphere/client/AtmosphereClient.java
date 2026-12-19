@@ -2,8 +2,10 @@ package de.paul3409.atmosphere.client;
 
 import de.paul3409.atmosphere.Atmosphere;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -26,5 +28,12 @@ public final class AtmosphereClient {
                 ResourceLocation.fromNamespaceAndPath(Atmosphere.MOD_ID, "weather_hud"),
                 AtmosphereHud::render
         );
+    }
+
+    @SubscribeEvent
+    public static void registerOverworldEffects(RegisterDimensionSpecialEffectsEvent event) {
+        // Replacing the Overworld effects lets Atmosphere render its own cloud
+        // geometry and suppress the vanilla cloud and rain passes.
+        event.register(Level.OVERWORLD.location(), new AtmosphereOverworldEffects());
     }
 }

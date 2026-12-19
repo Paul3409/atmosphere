@@ -23,8 +23,6 @@ public final class WeatherSimulation {
         double pressureEast = pressureAt(x + 96, z, gameTime) - pressureAt(x - 96, z, gameTime);
         double pressureSouth = pressureAt(x, z + 96, gameTime) - pressureAt(x, z - 96, gameTime);
 
-        // A simplified geostrophic wind: pressure-gradient flow with a rightward
-        // Coriolis deflection. A second, faster field approximates upper-level wind.
         double rawX = -pressureEast * 0.75 - pressureSouth * 0.25;
         double rawZ = -pressureSouth * 0.75 + pressureEast * 0.25;
         double magnitude = Math.sqrt(rawX * rawX + rawZ * rawZ);
@@ -46,14 +44,10 @@ public final class WeatherSimulation {
                 Math.pow(upperDirX * upperSpeed - windX, 2)
                         + Math.pow(upperDirZ * upperSpeed - windZ, 2)) / 28.0, 0.0, 1.0);
 
-        double unitX = directionX;
-        double unitZ = directionZ;
         int upwindY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                x - (int) Math.round(unitX * 64), z - (int) Math.round(unitZ * 64));
+                x - (int) Math.round(directionX * 64), z - (int) Math.round(directionZ * 64));
         int downwindY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                x + (int) Math.round(unitX * 64), z + (int) Math.round(unitZ * 64));
-        // Positive lift means air is forced up the windward slope; negative means
-        // descending, drying air on the lee side.
+                x + (int) Math.round(directionX * 64), z + (int) Math.round(directionZ * 64));
         double orographicLift = clamp((downwindY - upwindY) / 128.0, -0.8, 0.8);
 
         double biomeTemperature = level.getBiome(biomePos).value().getBaseTemperature();
@@ -72,8 +66,6 @@ public final class WeatherSimulation {
                 + valueNoise(x / 1_100.0, z / 1_100.0, gameTime / 1_400.0, 0xC0FFEE) * 0.12,
                 0.0, 1.35);
 
-        // Positive values indicate active condensation; negative values represent
-        // cloud erosion and dissipation.
         double cloudGrowth = (humidity - 0.61) * 0.74 + orographicLift * 0.32
                 + instability * 0.17 - 0.18;
         double cloudCover = clamp(0.48 + cloudGrowth * 0.74
@@ -103,6 +95,7 @@ public final class WeatherSimulation {
         if (cover < 0.10) return humidity < 0.40 ? CloudType.NONE : CloudType.CIRRUS;
         if (cover < 0.24) return CloudType.CIRROSTRATUS;
         if (cover < 0.42) return pressure < 1008.0 ? CloudType.ALTOSTRATUS : CloudType.CIRROSTRATUS;
+        if (instability > 1.12 && cover > 0.88) return CloudType.ANVIL;
         if (instability > 0.88 && cover > 0.72) return CloudType.CUMULONIMBUS;
         if (instability > 0.63 && cover > 0.58) return CloudType.TOWERING_CUMULUS;
         if (cover > 0.88 && instability < 0.38) return CloudType.STRATUS;

@@ -13,8 +13,11 @@ public final class AtmosphereClientState {
 
     public static boolean hudVisible = true;
     public static boolean precipitationEnabled = true;
+    public static boolean customCloudsEnabled = true;
     /** 1 = low, 2 = medium, 3 = high. */
     public static int particleDensity = 2;
+    /** 1 = low, 2 = medium, 3 = high. */
+    public static int cloudQuality = 2;
 
     private static int overrideIndex;
     private static WeatherSnapshot current;
@@ -46,12 +49,28 @@ public final class AtmosphereClientState {
         precipitationEnabled = !precipitationEnabled;
     }
 
+    public static void toggleCustomClouds() {
+        customCloudsEnabled = !customCloudsEnabled;
+    }
+
     public static void cycleParticleDensity() {
         particleDensity = particleDensity % 3 + 1;
     }
 
+    public static void cycleCloudQuality() {
+        cloudQuality = cloudQuality % 3 + 1;
+    }
+
     public static String densityLabel() {
         return switch (particleDensity) {
+            case 1 -> "Low";
+            case 3 -> "High";
+            default -> "Medium";
+        };
+    }
+
+    public static String cloudQualityLabel() {
+        return switch (cloudQuality) {
             case 1 -> "Low";
             case 3 -> "High";
             default -> "Medium";

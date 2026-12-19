@@ -4,11 +4,11 @@ license="MIT"
 
 [[mods]]
 modId="atmosphere"
-version="0.2.0"
+version="0.3.0"
 displayName="Atmosphere"
 authors="Paul3409"
 description='''
-A Forge-only regional weather simulation for Minecraft 1.21.1.
+A Forge-only regional weather simulation with custom Overworld cloud rendering for Minecraft 1.21.1.
 '''
 
 [[dependencies.atmosphere]]

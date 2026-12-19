@@ -16,7 +16,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Client-side sampling and precipitation effect driver. */
+/** Client-side sampling, precipitation and storm effect driver. */
 @Mod.EventBusSubscriber(modid = Atmosphere.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class AtmosphereClientEvents {
     private AtmosphereClientEvents() {}
@@ -50,6 +50,7 @@ public final class AtmosphereClientEvents {
         if (gameTime % 3L == 0L) {
             spawnPrecipitation(level, player, current);
         }
+        AtmosphereStormEffects.tick(level, player, current);
     }
 
     private static void spawnPrecipitation(ClientLevel level, LocalPlayer player, WeatherSnapshot weather) {
