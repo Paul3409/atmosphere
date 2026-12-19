@@ -15,20 +15,14 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
 
-/**
- * Camera-relative, multi-puff cloud renderer.
- *
- * The cloud field is sampled on a coarse grid and refreshed periodically. Mesh
- * generation is therefore limited to visible cloud cells and cloud samples are
- * not recalculated every frame.
- */
+/** Camera-relative 3D cloud geometry sampled from Atmosphere's regional weather field. */
 public final class AtmosphereCloudRenderer {
     private static final int GRID = 9;
     private static final int HALF_GRID = GRID / 2;
     private static final int SPACING = 52;
     private static final long SAMPLE_INTERVAL = 20L;
-
     private static final WeatherSnapshot[][] FIELD = new WeatherSnapshot[GRID][GRID];
+
     private static ClientLevel cachedLevel;
     private static int cachedTileX = Integer.MIN_VALUE;
     private static int cachedTileZ = Integer.MIN_VALUE;
@@ -48,11 +42,23 @@ public final class AtmosphereCloudRenderer {
             refreshField(level, playerTileX, playerTileZ, gameTime);
         }
 
+        // Do not open a Tesselator buffer unless there is geometry to submit.
+        boolean hasCloudCells = false;
+        for (int row = 0; row < GRID && !hasCloudCells; row++) {
+            for (int column = 0; column < GRID; column++) {
+                WeatherSnapshot sample = FIELD[row][column];
+                if (sample != null && sample.cloudCover() >= 0.13) {
+                    hasCloudCells = true;
+                    break;
+                }
+            }
+        }
+        if (!hasCloudCells) return;
+
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         Matrix4f pose = poseStack.last().pose();
         double elapsed = gameTime + partialTick;
-        boolean hasGeometry = false;
 
         for (int row = 0; row < GRID; row++) {
             for (int column = 0; column < GRID; column++) {
@@ -74,12 +80,8 @@ public final class AtmosphereCloudRenderer {
 
                 addCloudCell(buffer, pose, worldX - camX, baseY - camY, worldZ - camZ,
                         tileX, tileZ, sample, scale, alpha, tint);
-                hasGeometry = true;
             }
         }
-
-        // An empty sky is a valid weather state. Do not build/upload an empty mesh.
-        if (!hasGeometry) return;
 
         var mesh = buffer.buildOrThrow();
         RenderSystem.enableDepthTest();
@@ -104,8 +106,7 @@ public final class AtmosphereCloudRenderer {
                 int tileZ = centerZ + row - HALF_GRID;
                 int x = tileX * SPACING;
                 int z = tileZ * SPACING;
-                FIELD[row][column] = WeatherSimulation.sample(
-                        level, new BlockPos(x, 0, z), time);
+                FIELD[row][column] = WeatherSimulation.sample(level, new BlockPos(x, 0, z), time);
             }
         }
         cachedLevel = level;
