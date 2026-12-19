@@ -44,6 +44,17 @@ class SeasonCalendarTest {
     }
 
     @Test
+    void changingYearLengthPreservesFractionalSeasonProgress() {
+        SeasonCalendar oldCalendar = new SeasonCalendar(48);
+        SeasonCalendar newCalendar = new SeasonCalendar(96);
+        long worldDay = 17;
+        double oldProgress = (double) oldCalendar.date(worldDay).dayOfYear() / 48.0;
+        long shiftedDay = Math.round(oldProgress * 96.0);
+        assertEquals(shiftedDay, newCalendar.date(shiftedDay).dayOfYear());
+        assertEquals(SeasonCalendar.Season.SUMMER, newCalendar.date(shiftedDay).season());
+    }
+
+    @Test
     void annualTemperatureCurveIsSmoothAndSeasonallyCorrect() {
         SeasonCalendar calendar = new SeasonCalendar(48);
         assertTrue(calendar.seasonalTemperatureOffset(18)

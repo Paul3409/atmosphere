@@ -7,6 +7,9 @@ public final class WeatherEngine {
     private static final long RANDOM_STEP = 0x9E3779B97F4A7C15L;
     private static final double UPDATE_STEP_HPA = 0.12;
     private static final double UPDATE_STEP_FRACTION = 0.08;
+    private int daysPerYear = SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
+    private long calendarDayOffset;
+    private SeasonCalendar calendar = new SeasonCalendar(SeasonCalendar.DEFAULT_DAYS_PER_YEAR);
     private final long worldSeed;
     private long updateCount;
     private long lastLoggedUpdate = -1;
@@ -25,7 +28,13 @@ public final class WeatherEngine {
     }
 
     public WeatherEngine(long worldSeed, WeatherState savedState, long savedUpdateCount) {
+        this(worldSeed, savedState, savedUpdateCount, SeasonCalendar.DEFAULT_DAYS_PER_YEAR, 0L);
+    }
+
+    public WeatherEngine(long worldSeed, WeatherState savedState, long savedUpdateCount,
+            int daysPerYear, long calendarDayOffset) {
         this.worldSeed = worldSeed;
+        configureCalendar(daysPerYear, calendarDayOffset);
         this.latest = savedState;
         this.updateCount = Math.max(0L, savedUpdateCount);
         this.pressureHpa = savedState.pressureHpa();
@@ -33,7 +42,7 @@ public final class WeatherEngine {
         this.humidity = savedState.relativeHumidity();
         this.windSpeedKmh = savedState.windSpeedKmh();
         this.airMassTemperatureInfluence = savedState.temperatureCelsius()
-            - (9.0 + 12.0 * Math.cos(2.0 * Math.PI * (Math.floorDiv(savedState.gameTime(), 24_000L) - 18.0) / 48.0)
+            - (9.0 + 12.0 * Math.cos(2.0 * Math.PI * ((Math.floorDiv(savedState.gameTime(), 24_000L) + calendarDayOffset) - 18.0) / daysPerYear)
             + 5.0 * Math.cos(2.0 * Math.PI * (Math.floorMod(savedState.gameTime(), 24_000L) - 15_000.0) / 24_000.0)
             - savedState.cloudiness() * 1.4
             - (savedState.relativeHumidity() > 0.85 ? 1.0 : 0.0));
@@ -67,8 +76,7 @@ public final class WeatherEngine {
 
         long day = Math.floorDiv(gameTime, 24_000L);
         long timeOfDay = Math.floorMod(gameTime, 24_000L);
-        double seasonalCycle = new SeasonCalendar(SeasonCalendar.DEFAULT_DAYS_PER_YEAR)
-            .seasonalTemperatureOffset(day);
+        double seasonalCycle = calendar.seasonalTemperatureOffset(day + calendarDayOffset);
         double dailyCycle = 5.0 * Math.cos(2.0 * Math.PI * (timeOfDay - 15_000.0) / 24_000.0);
         double windTarget = clamp(4.0 + Math.max(0.0, 1013.0 - pressureHpa) * 0.75
             + Math.abs(pressureGap) * 0.45, 0.0, 95.0);
@@ -135,6 +143,12 @@ public final class WeatherEngine {
         if (airMassTrend > 0.0015) return WeatherState.FrontType.WARM;
         if (airMassTrend < -0.0015) return WeatherState.FrontType.COLD;
         return WeatherState.FrontType.NONE;
+    }
+
+    public void configureCalendar(int daysPerYear, long calendarDayOffset) {
+        this.calendar = new SeasonCalendar(daysPerYear);
+        this.daysPerYear = daysPerYear;
+        this.calendarDayOffset = calendarDayOffset;
     }
 
     public WeatherState current() { return latest; }

@@ -12,6 +12,8 @@ public final class WeatherWorldData extends SavedData {
         WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
         WeatherState.FrontType.NONE, WeatherState.AirMass.TEMPERATE, WeatherState.Precipitation.NONE, 0.0);
     private long updateCount;
+    private int daysPerYear = SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
+    private long calendarDayOffset;
 
     public static WeatherWorldData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -50,6 +52,10 @@ public final class WeatherWorldData extends SavedData {
             tag.getDouble("windSpeed"), tag.getDouble("windGust"), direction, pressureSystem,
             frontType, airMass, precipitation, tag.getDouble("precipitationIntensity"));
         data.updateCount = Math.max(0L, tag.getLong("updateCount"));
+        int savedYearLength = tag.contains("daysPerYear") ? tag.getInt("daysPerYear") : SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
+        data.daysPerYear = SeasonCalendar.isValidYearLength(savedYearLength)
+            ? savedYearLength : SeasonCalendar.DEFAULT_DAYS_PER_YEAR;
+        data.calendarDayOffset = tag.getLong("calendarDayOffset");
         return data;
     }
 
@@ -69,11 +75,28 @@ public final class WeatherWorldData extends SavedData {
         tag.putString("precipitation", state.precipitation().name());
         tag.putDouble("precipitationIntensity", state.precipitationIntensity());
         tag.putLong("updateCount", updateCount);
+        tag.putInt("daysPerYear", daysPerYear);
+        tag.putLong("calendarDayOffset", calendarDayOffset);
         return tag;
     }
 
     public WeatherState state() { return state; }
     public long updateCount() { return updateCount; }
+    public int daysPerYear() { return daysPerYear; }
+    public long calendarDayOffset() { return calendarDayOffset; }
+
+    /** Changes year length while preserving the current fractional position in the season year. */
+    public void setDaysPerYear(int newLength, long worldDay) {
+        if (!SeasonCalendar.isValidYearLength(newLength))
+            throw new IllegalArgumentException("Invalid season year length: " + newLength);
+        if (newLength == daysPerYear) return;
+        double yearProgress = (double) Math.floorMod(worldDay + calendarDayOffset, (long) daysPerYear) / daysPerYear;
+        long newDayOfYear = Math.round(yearProgress * newLength);
+        daysPerYear = newLength;
+        calendarDayOffset = newDayOfYear - worldDay;
+        setDirty();
+    }
+
     public void setState(WeatherState state, long updateCount) {
         this.state = state;
         this.updateCount = updateCount;

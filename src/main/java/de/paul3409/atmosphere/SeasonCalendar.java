@@ -1,8 +1,8 @@
 package de.paul3409.atmosphere;
 
 /**
- * Calendar for the mod's four-season year. Every season has three equal phases.
- * A year length must be a positive multiple of four so season boundaries stay exact.
+ * Calendar for the mod's four-season year. Each season is split into three balanced phases.
+ * Year lengths must divide evenly into four seasons; phase boundaries distribute remainder days.
  */
 public final class SeasonCalendar {
     public static final int DEFAULT_DAYS_PER_YEAR = 48;
@@ -17,7 +17,6 @@ public final class SeasonCalendar {
 
     private final int daysPerYear;
     private final int daysPerSeason;
-    private final int daysPerPhase;
 
     public SeasonCalendar(int daysPerYear) {
         if (daysPerYear < MIN_DAYS_PER_YEAR || daysPerYear > MAX_DAYS_PER_YEAR
@@ -27,10 +26,13 @@ public final class SeasonCalendar {
         }
         this.daysPerYear = daysPerYear;
         this.daysPerSeason = daysPerYear / 4;
-        this.daysPerPhase = daysPerSeason / 3;
     }
 
     public int daysPerYear() { return daysPerYear; }
+
+    public static boolean isValidYearLength(int days) {
+        return days >= MIN_DAYS_PER_YEAR && days <= MAX_DAYS_PER_YEAR && days % 4 == 0;
+    }
 
     /** Maps any signed world day to a stable season and phase. */
     public Date date(long worldDay) {

@@ -30,7 +30,8 @@ public final class Atmosphere {
         long seed = overworld.getSeed();
         if (weatherEngine == null || activeWorldSeed != seed) {
             worldData = WeatherWorldData.get(overworld);
-            weatherEngine = new WeatherEngine(seed, worldData.state(), worldData.updateCount());
+            weatherEngine = new WeatherEngine(seed, worldData.state(), worldData.updateCount(),
+                worldData.daysPerYear(), worldData.calendarDayOffset());
             activeWorldSeed = seed;
             LOGGER.info("Atmosphere simulation loaded for world; persisted updates={}", worldData.updateCount());
         }
