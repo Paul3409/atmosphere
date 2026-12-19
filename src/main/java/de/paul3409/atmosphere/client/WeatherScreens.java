@@ -19,6 +19,7 @@ public final class WeatherScreens {
     public static boolean showRadarLabels = true;
     public static boolean showDetails = true;
     public static int radarZoom = 2;
+    public static int radarOffset = 0;
     private static final int PANEL = 0xF014202B;
     private static final int PANEL_ALT = 0xFF1D2D3A;
     private static final int TEXT = 0xFFF1F6F8;
@@ -146,7 +147,7 @@ public final class WeatherScreens {
                 metric(g, x, y, w, "WIND", fmt(s.windSpeedKmh(), " km/h"), TEXT);
                 metric(g, x + w + gap, y, w, "BÖEN", fmt(s.windGustKmh(), " km/h"), s.windGustKmh() >= 90 ? WARN : TEXT);
                 y += 42;
-                if (prev != null) {
+                if (ClientWeatherData.historySize() > 1 && prev != null) {
                     g.drawString(font, "Trend seit letzter Messung:", x + 2, y + 2, ACCENT, false);
                     g.drawString(font, "Temperatur " + ClientWeatherData.trend(s.temperatureCelsius(), prev.temperatureCelsius(), " °C")
                         + " · Druck " + ClientWeatherData.trend(s.pressureHpa(), prev.pressureHpa(), " hPa"), x + 2, y + 15, MUTED, false);
@@ -156,6 +157,8 @@ public final class WeatherScreens {
                     g.drawString(font, "Trends erscheinen nach mindestens zwei Messungen.", x + 2, y + 8, MUTED, false);
                 }
                 y += 42;
+                g.drawString(font, "Heute bisher: Tief " + temperature(ClientWeatherData.dailyMinimum())
+                    + " · Hoch " + temperature(ClientWeatherData.dailyMaximum()), x + 2, top() + 345, ACCENT, false);
                 if (showDetails) {
                     g.drawString(font, "Wind: " + directionName(s.windDirection()) + " · Böen: " + gustName(s.gustCategory()), x + 2, y + 2, MUTED, false);
                     g.drawString(font, "Druck: " + pressureName(s.pressureSystem()) + " · Front: " + frontName(s.frontType()), x + 2, y + 16, MUTED, false);
@@ -182,11 +185,24 @@ public final class WeatherScreens {
             addRenderableWidget(Button.builder(Component.literal("+ Zoom"), b -> {
                 radarZoom = Math.min(2, radarZoom + 1);
             }).bounds(bx + 176, by, 76, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("← älter"), b -> {
+                radarOffset = Math.min(ClientWeatherData.historySize() - 1, radarOffset + 1);
+            }).bounds(bx, by + 27, 86, 20).build());
+            addRenderableableTimeButton(bx + 92, by + 27);
+            addRenderableWidget(Button.builder(Component.literal("neuer →"), b -> {
+                radarOffset = Math.max(0, radarOffset - 1);
+            }).bounds(bx + 192, by + 27, 86, 20).build());
             navButtons();
+        }
+        private void addRenderableableTimeButton(int x, int y) {
+            addRenderableWidget(Button.builder(Component.literal("Jetzt"), b -> radarOffset = 0)
+                .bounds(x, y, 92, 20).build());
         }
         @Override public void render(GuiGraphics g, int mx, int my, float partial) {
             shell(g, "Lokales Wetterradar", "Modelliertes Niederschlagsfeld aus der aktuellen Wetterlage – keine Blockmessung", "R / RADAR");
-            WeatherState s = weather();
+            radarOffset = Math.max(0, Math.min(radarOffset, Math.max(0, ClientWeatherData.historySize() - 1)));
+            WeatherState s = ClientWeatherData.weatherAt(radarOffset);
+            int[] radarEcho = ClientWeatherData.radarEchoAt(radarOffset);
             int cx = left() + panelWidth() / 2, cy = top() + 214;
             int radius = Math.min(96, Math.max(48, panelWidth() / 5)) * (radarZoom + 1) / 3;
             // Coordinate grid and range rings.
@@ -214,9 +230,9 @@ public final class WeatherScreens {
                     double nx = (gx - driftX) / 3.2, nz = (gz - driftZ) / 2.5;
                     double core = Math.exp(-(nx * nx + nz * nz) * 0.72);
                     double coverage = cloudCover * (0.25 + 0.75 * core);
-                    double echo = strength * core;
-                    if (coverage < 0.16) continue;
-                    int alpha = (int)Math.max(28, Math.min(155, 28 + coverage * 65 + echo * 62));
+                    double echo = radarEcho[(gz + 5) * 11 + (gx + 5)] / 1000.0;
+                    if (coverage < 0.16 && echo < 0.025) continue;
+                    int alpha = (int)Math.max(24, Math.min(190, 24 + coverage * 48 + echo * 118));
                     int rgb = s.precipitation() == WeatherState.Precipitation.SNOW ? 0x00A9D9F0
                         : s.precipitation() == WeatherState.Precipitation.NONE ? 0x00658DA5 : 0x003FC49B;
                     if (echo > 0.58) rgb = 0x00E8B45C;
@@ -231,6 +247,8 @@ public final class WeatherScreens {
                     g.drawString(font, s.pressureSystem() + " · " + s.frontType(), left() + 15, top() + 76, TEXT, false);
                     g.drawString(font, "Wind " + directionName(s.windDirection()) + " / " + Math.round(s.windSpeedKmh()) + " km/h", left() + 15, top() + 302, MUTED, false);
                     g.drawString(font, "Echo: " + precipitationName(s.precipitation()) + " · " + Math.round(s.precipitationIntensity() * 100) + " %", left() + 15, top() + 317, MUTED, false);
+                    g.drawString(font, "Zeit: " + (radarOffset == 0 ? "aktuell" : "-" + radarOffset * 10 + " s")
+                        + " · Verlauf: " + ClientWeatherData.historySize() + " Messungen", left() + 15, top() + 359, ACCENT, false);
                     g.drawString(font, "Legende: Regen/Graupel grün · Schnee blau · Starkecho orange", left() + 15, top() + 331, MUTED, false);
                     g.drawString(font, "Reichweite: " + (radarZoom == 0 ? "nah" : radarZoom == 1 ? "mittel" : "weit")
                         + " · Windversatz schematisch", left() + 15, top() + 345, MUTED, false);
