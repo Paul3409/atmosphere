@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import de.paul3409.atmosphere.weather.CloudType;
 import de.paul3409.atmosphere.weather.WeatherSnapshot;
 import de.paul3409.atmosphere.weather.WeatherSimulation;
-import de.paul3409.atmosphere.weather.WeatherType;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
@@ -27,9 +26,10 @@ public final class AtmosphereCloudRenderer {
     private static final int GRID = 9;
     private static final int HALF_GRID = GRID / 2;
     private static final int SPACING = 52;
-    private static final double SAMPLE_INTERVAL = 20.0;
+    private static final long SAMPLE_INTERVAL = 20L;
 
     private static final WeatherSnapshot[][] FIELD = new WeatherSnapshot[GRID][GRID];
+    private static ClientLevel cachedLevel;
     private static int cachedTileX = Integer.MIN_VALUE;
     private static int cachedTileZ = Integer.MIN_VALUE;
     private static long cachedTime = Long.MIN_VALUE;
@@ -43,7 +43,7 @@ public final class AtmosphereCloudRenderer {
         int playerTileX = Math.floorDiv((int) Math.floor(camX), SPACING);
         int playerTileZ = Math.floorDiv((int) Math.floor(camZ), SPACING);
         long gameTime = level.getGameTime();
-        if (playerTileX != cachedTileX || playerTileZ != cachedTileZ
+        if (level != cachedLevel || playerTileX != cachedTileX || playerTileZ != cachedTileZ
                 || gameTime - cachedTime >= SAMPLE_INTERVAL || cachedTime == Long.MIN_VALUE) {
             refreshField(level, playerTileX, playerTileZ, gameTime);
         }
@@ -51,8 +51,9 @@ public final class AtmosphereCloudRenderer {
         BufferBuilder buffer = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         Matrix4f pose = poseStack.last().pose();
-
         double elapsed = gameTime + partialTick;
+        boolean hasGeometry = false;
+
         for (int row = 0; row < GRID; row++) {
             for (int column = 0; column < GRID; column++) {
                 WeatherSnapshot sample = FIELD[row][column];
@@ -73,8 +74,12 @@ public final class AtmosphereCloudRenderer {
 
                 addCloudCell(buffer, pose, worldX - camX, baseY - camY, worldZ - camZ,
                         tileX, tileZ, sample, scale, alpha, tint);
+                hasGeometry = true;
             }
         }
+
+        // An empty sky is a valid weather state. Do not build/upload an empty mesh.
+        if (!hasGeometry) return;
 
         var mesh = buffer.buildOrThrow();
         RenderSystem.enableDepthTest();
@@ -82,11 +87,14 @@ public final class AtmosphereCloudRenderer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferUploader.drawWithShader(mesh);
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            BufferUploader.drawWithShader(mesh);
+        } finally {
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     private static void refreshField(ClientLevel level, int centerX, int centerZ, long time) {
@@ -100,6 +108,7 @@ public final class AtmosphereCloudRenderer {
                         level, new BlockPos(x, 0, z), time);
             }
         }
+        cachedLevel = level;
         cachedTileX = centerX;
         cachedTileZ = centerZ;
         cachedTime = time;
@@ -142,7 +151,6 @@ public final class AtmosphereCloudRenderer {
         }
 
         if (type == CloudType.CUMULONIMBUS || type == CloudType.ANVIL) {
-            // Dense base, vigorous vertical towers and a broad spreading anvil.
             addEllipsoid(buffer, pose, x, y + 8, z, 23 * scale, 10 * scale,
                     21 * scale, tint, alpha * 0.91F);
             addEllipsoid(buffer, pose, x - 5, y + 24, z + 2, 16 * scale,
@@ -236,7 +244,7 @@ public final class AtmosphereCloudRenderer {
         float darkness = sample.weather().isConvective() ? 0.55F
                 : sample.cloudCover() > 0.82 ? 0.72F : 0.90F;
         long time = Math.floorMod(dayTime, 24_000L);
-        double sun = Math.max(0.0, Math.sin((time / 24_000.0 - 0.25) * Math.PI * 2.0));
+        double sun = Math.max(0.0, Math.sin(time / 24_000.0 * Math.PI * 2.0));
         float daylight = (float) (0.48 + sun * 0.52);
         float shade = darkness * daylight;
         return new float[]{shade, shade * 1.015F, shade * 1.04F};

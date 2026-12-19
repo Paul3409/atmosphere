@@ -1,8 +1,6 @@
 package de.paul3409.atmosphere.client;
 
 import de.paul3409.atmosphere.weather.WeatherSnapshot;
-import de.paul3409.atmosphere.weather.WeatherType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,7 +22,7 @@ public final class AtmosphereStormEffects {
 
         if (thunderDelay >= 0) {
             thunderDelay--;
-            if (thunderDelay == 0) {
+            if (thunderDelay <= 0) {
                 level.playLocalSound(player.getX(), player.getY(), player.getZ(),
                         SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER,
                         3.0F, 0.88F + player.getRandom().nextFloat() * 0.22F, false);
@@ -39,7 +37,7 @@ public final class AtmosphereStormEffects {
 
         if (now < nextStrikeTick) return;
         nextStrikeTick = now + 100L + player.getRandom().nextInt(240);
-        float chance = 0.025F + (float) weather.precipitation() * 0.025F;
+        float chance = 0.22F + (float) weather.precipitation() * 0.20F;
         if (player.getRandom().nextFloat() > chance) return;
 
         strike(level, player);
@@ -72,7 +70,7 @@ public final class AtmosphereStormEffects {
         level.addParticle(ParticleTypes.FLASH, x, groundY + 4.0, z, 0.0, 0.0, 0.0);
 
         flashTicks = 5;
-        thunderDelay = Math.max(3, (int) (distance / 9.0));
+        thunderDelay = Math.max(1, (int) (distance / 17.0));
     }
 
     public static void renderFlash(net.minecraft.client.gui.GuiGraphics graphics,
