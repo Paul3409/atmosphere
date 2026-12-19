@@ -19,4 +19,17 @@ class WeatherParticleMathTest {
         assertTrue(WeatherParticleMath.fallSpeed(WeatherState.Precipitation.SNOW, 1.0)
             < WeatherParticleMath.fallSpeed(WeatherState.Precipitation.RAIN, 1.0));
     }
+
+    @Test
+    void compassWindDriftsAlongCorrectAxes() {
+        double north = WeatherParticleMath.windDrift(36.0, WeatherState.WindDirection.NORTH.z());
+        double east = WeatherParticleMath.windDrift(36.0, WeatherState.WindDirection.EAST.x());
+        double south = WeatherParticleMath.windDrift(36.0, WeatherState.WindDirection.SOUTH.z());
+        double west = WeatherParticleMath.windDrift(36.0, WeatherState.WindDirection.WEST.x());
+        assertTrue(north < 0.0);
+        assertTrue(east > 0.0);
+        assertTrue(south > 0.0);
+        assertTrue(west < 0.0);
+        assertEquals(0.0, WeatherParticleMath.windDrift(36.0, WeatherState.WindDirection.NORTH.x()));
+    }
 }
