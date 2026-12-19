@@ -339,7 +339,6 @@ public final class AtmosphereCloudRenderer {
         double depth = (54.0 + unit(mix(cell.seed + 71L)) * 38.0) * scale;
         float precipitation = (float) clamp(weather.precipitationPotential(), 0.0, 1.0);
         CloudPalette palette = palette(precipitation, sun.daylight());
-        double heading = cell.heading;
         long seed = cell.seed;
 
         switch (type) {
