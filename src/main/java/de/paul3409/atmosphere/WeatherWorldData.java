@@ -9,7 +9,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class WeatherWorldData extends SavedData {
     private static final String DATA_NAME = "atmosphere_weather";
     private WeatherState state = new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
-        WeatherState.Precipitation.NONE, 0.0);
+        WeatherState.WindDirection.WEST, WeatherState.Precipitation.NONE, 0.0);
     private long updateCount;
 
     public static WeatherWorldData get(ServerLevel level) {
@@ -22,6 +22,14 @@ public final class WeatherWorldData extends SavedData {
         WeatherWorldData data = new WeatherWorldData();
         WeatherState.Precipitation precipitation = WeatherState.Precipitation.valueOf(
             tag.getString("precipitation"));
+        WeatherState.WindDirection direction = WeatherState.WindDirection.WEST;
+        if (tag.contains("windDirection")) {
+            try {
+                direction = WeatherState.WindDirection.valueOf(tag.getString("windDirection"));
+            } catch (IllegalArgumentException ignored) {
+                direction = WeatherState.WindDirection.WEST;
+            }
+        }
         data.state = new WeatherState(
             tag.getLong("gameTime"),
             tag.getDouble("pressure"),
@@ -30,6 +38,7 @@ public final class WeatherWorldData extends SavedData {
             tag.getDouble("temperature"),
             tag.getDouble("windSpeed"),
             tag.getDouble("windGust"),
+            direction,
             precipitation,
             tag.getDouble("precipitationIntensity"));
         data.updateCount = Math.max(0L, tag.getLong("updateCount"));
@@ -45,6 +54,7 @@ public final class WeatherWorldData extends SavedData {
         tag.putDouble("temperature", state.temperatureCelsius());
         tag.putDouble("windSpeed", state.windSpeedKmh());
         tag.putDouble("windGust", state.windGustKmh());
+        tag.putString("windDirection", state.windDirection().name());
         tag.putString("precipitation", state.precipitation().name());
         tag.putDouble("precipitationIntensity", state.precipitationIntensity());
         tag.putLong("updateCount", updateCount);
