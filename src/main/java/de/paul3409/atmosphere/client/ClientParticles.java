@@ -16,5 +16,7 @@ public final class ClientParticles {
     public static void register(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ParticleRegistry.RAIN.get(), RainParticle.Provider::new);
         event.registerSpriteSet(ParticleRegistry.SNOW.get(), SnowParticle.Provider::new);
+        event.registerSpriteSet(ParticleRegistry.GRAUPEL.get(), IcePelletParticle.GraupelProvider::new);
+        event.registerSpriteSet(ParticleRegistry.HAIL.get(), IcePelletParticle.HailProvider::new);
     }
 }
