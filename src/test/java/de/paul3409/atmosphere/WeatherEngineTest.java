@@ -18,6 +18,7 @@ class WeatherEngineTest {
             assertNotNull(state.windDirection());
             assertNotNull(state.pressureSystem());
             assertNotNull(state.frontType());
+            assertNotNull(state.airMass());
             assertTrue(state.precipitationIntensity() >= 0.0 && state.precipitationIntensity() <= 1.0);
         }
     }
@@ -36,6 +37,22 @@ class WeatherEngineTest {
         for (int i = 0; i < 80; i++) saved = uninterrupted.update(i * 200L);
         WeatherEngine restored = new WeatherEngine(77L, saved, uninterrupted.updateCount());
         for (int i = 80; i < 160; i++) assertEquals(uninterrupted.update(i * 200L), restored.update(i * 200L));
+    }
+
+    @Test
+    void simulationProducesAllFourAirMassTypes() {
+        WeatherEngine engine = new WeatherEngine(987654321L);
+        java.util.Set<WeatherState.AirMass> observed = new java.util.HashSet<>();
+        for (int i = 0; i < 12_000; i++) observed.add(engine.update(i * 200L).airMass());
+        assertEquals(java.util.EnumSet.allOf(WeatherState.AirMass.class), observed);
+    }
+
+    @Test
+    void sameSeedProducesSameAirMassSequence() {
+        WeatherEngine a = new WeatherEngine(555L);
+        WeatherEngine b = new WeatherEngine(555L);
+        for (int i = 0; i < 500; i++)
+            assertEquals(a.update(i * 200L).airMass(), b.update(i * 200L).airMass());
     }
 
     @Test

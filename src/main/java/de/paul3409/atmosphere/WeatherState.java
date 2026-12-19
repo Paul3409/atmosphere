@@ -12,12 +12,14 @@ public record WeatherState(
     WindDirection windDirection,
     PressureSystem pressureSystem,
     FrontType frontType,
+    AirMass airMass,
     Precipitation precipitation,
     double precipitationIntensity
 ) {
     public enum Precipitation { NONE, RAIN, SNOW, GRAUPEL, HAIL }
     public enum PressureSystem { HIGH, NEUTRAL, LOW }
     public enum FrontType { NONE, WARM, COLD, OCCLUDED }
+    public enum AirMass { ARCTIC, POLAR, TEMPERATE, SUBTROPICAL }
 
     /** Eight-point compass rose with Minecraft world-axis vectors. */
     public enum WindDirection {

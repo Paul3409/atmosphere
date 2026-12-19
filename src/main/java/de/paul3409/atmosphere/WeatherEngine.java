@@ -20,7 +20,7 @@ public final class WeatherEngine {
     public WeatherEngine(long worldSeed) {
         this(worldSeed, new WeatherState(0L, 1013.0, 0.35, 0.55, 10.0, 5.0, 9.0,
             WeatherState.WindDirection.WEST, WeatherState.PressureSystem.NEUTRAL,
-            WeatherState.FrontType.NONE, WeatherState.Precipitation.NONE, 0.0), 0L);
+            WeatherState.FrontType.NONE, WeatherState.AirMass.TEMPERATE, WeatherState.Precipitation.NONE, 0.0), 0L);
     }
 
     public WeatherEngine(long worldSeed, WeatherState savedState, long savedUpdateCount) {
@@ -46,7 +46,15 @@ public final class WeatherEngine {
         double pressureGap = pressureTarget - pressureHpa;
         pressureHpa = approach(pressureHpa, pressureTarget, UPDATE_STEP_HPA);
 
-        double humidityTarget = clamp(0.57 + (1013.0 - pressureHpa) * 0.014 + noise * 0.12, 0.25, 0.98);
+        WeatherState.AirMass airMass = classifyAirMass(updateCount, worldSeed);
+        double airMassHumidity = switch (airMass) {
+            case ARCTIC -> -0.10;
+            case POLAR -> -0.03;
+            case TEMPERATE -> 0.02;
+            case SUBTROPICAL -> 0.12;
+        };
+        double humidityTarget = clamp(0.57 + (1013.0 - pressureHpa) * 0.014
+            + airMassHumidity + noise * 0.12, 0.20, 0.99);
         humidity = approach(humidity, humidityTarget, UPDATE_STEP_FRACTION);
         double cloudTarget = clamp(0.42 + (1013.0 - pressureHpa) * 0.035 + (humidity - 0.50) * 0.72, 0.0, 1.0);
         cloudiness = approach(cloudiness, cloudTarget, UPDATE_STEP_FRACTION);
@@ -60,8 +68,14 @@ public final class WeatherEngine {
         windSpeedKmh = approach(windSpeedKmh, windTarget, 0.35);
         if (random.nextDouble() < 0.22) windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
         double gust = Math.min(140.0, windSpeedKmh + 2.0 + random.nextDouble() * 8.0);
-        double temperature = 9.0 + seasonalCycle + dailyCycle - cloudiness * 1.4
-            - (humidity > 0.85 ? 1.0 : 0.0);
+        double airMassTemperature = switch (airMass) {
+            case ARCTIC -> -13.0;
+            case POLAR -> -6.0;
+            case TEMPERATE -> 0.0;
+            case SUBTROPICAL -> 8.0;
+        };
+        double temperature = 9.0 + seasonalCycle + dailyCycle + airMassTemperature
+            - cloudiness * 1.4 - (humidity > 0.85 ? 1.0 : 0.0);
 
         WeatherState.PressureSystem pressureSystem = pressureHpa <= 1007.0
             ? WeatherState.PressureSystem.LOW
@@ -91,8 +105,17 @@ public final class WeatherEngine {
             intensity = clamp(intensity + 0.08, 0.0, 1.0);
         }
         latest = new WeatherState(gameTime, pressureHpa, cloudiness, humidity, temperature,
-            windSpeedKmh, gust, windDirection, pressureSystem, frontType, precipitation, intensity);
+            windSpeedKmh, gust, windDirection, pressureSystem, frontType, airMass, precipitation, intensity);
         return latest;
+    }
+
+    private static WeatherState.AirMass classifyAirMass(long updateCount, long seed) {
+        double phaseOffset = new Random(seed ^ 0x4149524D415353L).nextDouble() * Math.PI * 2.0;
+        double belt = Math.sin(updateCount / 210.0 + phaseOffset);
+        if (belt < -0.58) return WeatherState.AirMass.ARCTIC;
+        if (belt < -0.08) return WeatherState.AirMass.POLAR;
+        if (belt < 0.55) return WeatherState.AirMass.TEMPERATE;
+        return WeatherState.AirMass.SUBTROPICAL;
     }
 
     private static WeatherState.FrontType classifyFront(double waveTrend,
