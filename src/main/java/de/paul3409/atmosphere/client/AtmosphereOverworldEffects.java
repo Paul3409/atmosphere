@@ -92,7 +92,7 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
     }
 
     public static float weatherDarkness(WeatherType weather) {
-        return switch (weather) {
+        float base = switch (weather) {
             case CLEAR -> 0.0F;
             case CLOUDY -> 0.08F;
             case OVERCAST -> 0.22F;
@@ -104,6 +104,7 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
             case THUNDERSTORM -> 0.56F;
             case SUPERCELL -> 0.66F;
         };
+        return clamp(base * AtmosphereClientState.stormDarknessMultiplier(), 0.0F, 0.88F);
     }
 
     private static float clamp(float value, float min, float max) {

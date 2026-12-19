@@ -1,41 +1,70 @@
-# Atmosphere 0.4.1 — Forge 1.21.1
+# Atmosphere 0.5.0 — Forge 1.21.1
 
 Atmosphere is a regional weather and custom cloud overhaul for **Minecraft 1.21.1 on Forge only**. It requires Java 21 and Forge 52.1.22 or newer in the 52.1.x line.
 
-## 0.4.1 — Natural cloud distribution and storm systems
+## 0.5.0 — Weather effects, radar and transitions
 
-### Cloud distribution
-- Replaces one-cloud-type-per-region rendering with simultaneous high-, mid- and low-level cloud layers.
-- Uses continuous multi-scale spatial density fields and domain warping to create connected cloud formations rather than repeated capsule/ellipsoid meshes.
-- Cloud coverage controls gaps and fragments: scattered cumulus, broken stratocumulus, thin high cloud and nearly continuous precipitation shields.
-- Cloud fields are wind-aligned and advect slowly without the unbounded displacement bug from early prototypes.
-- Adds cirrocumulus, cumulus congestus, lenticular cloud, mammatus, shelf cloud and fractus cloud families.
-- Retains separate altitude ranges for high, middle, low and vertically-developed cloud systems.
+### Cloud rendering
+- Increased cloud-sheet mesh resolution at every quality level to reduce visible rectangular panels.
+- Added user-adjustable cloud density and edge softness.
+- Increased storm-tower mesh resolution and replaced pointed mammatus drops with shallow, rounded pouches joined to the cloud underside.
+- Reworked mammatus into broad, shallow rounded pouches fused to the storm underside instead of pointed hanging drops.
+- Increased storm-tower ring and segment resolution.
+- Kept the custom Overworld cloud renderer; vanilla clouds remain suppressed.
 
-### Rain systems
-- Adds broad, wind-aligned nimbostratus shields for steady rain, snow and sleet.
-- Nimbostratus decks span large regions with very high coverage and few clear-sky holes.
-- Adds higher altostratus layers and low fractus/scud fragments beneath precipitation decks.
-- Keeps shower clouds broken and cellular rather than turning every rain event into an overcast sheet.
+### Interactive radar
+- Rebuilt the radar around a sampled 15 × 15 regional weather grid with short, medium and long range.
+- Added precipitation, cloud-cover and wind modes.
+- Added an animated sweep indicator, a selectable map cell and a live readout for its weather, cloud type, precipitation and wind.
+- Radar samples now apply the active manual weather override, so manually selected storms are visible on the radar.
 
-### Thunderstorms and hail
-- Replaces stacked isolated storm blobs with a connected ring-built cumulonimbus tower.
-- Gives storm towers broad bases, narrower rising cores and high glaciated tops.
-- Adds wide, wind-spread anvil layers above the storm tops.
-- Adds shelf-cloud formations at the leading edge and mammatus pouches below severe storm bases.
-- Uses larger and taller storm profiles for supercells than ordinary thunderstorms.
-- Manual hail, thunderstorm and supercell settings generate their corresponding cloud systems.
+### Precipitation effects
+- Added distant rain curtains as wind-driven translucent streak sheets under precipitation systems.
+- Added virga: rain streaks fade and terminate above terrain when humidity/precipitation conditions favour evaporation.
+- Added wind-driven fall variation and precipitation-specific density controls for rain, snow, sleet and hail.
+- Added camera-local rain streaks, cross-shaped snowflakes and faceted hail pellets whose visible geometry responds to the particle-size control.
+- Added rain splash particles and hail impact sparkle particles.
+- Vanilla rain and snow rendering remains suppressed to prevent duplicate weather.
 
-### Atmosphere and visibility
-- Reduces the previous blanket storm fog that washed out the landscape.
-- Keeps weather-dependent sky tint and sky-light attenuation.
-- Keeps vanilla Overworld cloud rendering disabled.
+### Weather development and storm effects
+- Added a weather transition controller that eases temperature, pressure, humidity, wind, cloud cover and precipitation over time.
+- Weather category changes progress through approaching/developing/dissipating phases rather than switching instantly.
+- Added adjustable lightning frequency and brightness, branching bolts on higher settings, and adjustable thunder volume.
+- The HUD now displays weather transition phases while a front or storm is changing.
+
+### Settings
+The M menu is now split into three compact pages.
+
+**Clouds & Weather**
+- Manual weather
+- Atmosphere cloud visibility
+- Cloud detail
+- Cloud shading / atmospheric lighting quality
+- Cloud density
+- Cloud softness
+- HUD visibility
+
+**Precipitation**
+- Global precipitation particles on/off
+- Independent rain, snow, sleet and hail density
+- Particle size
+- Distant rain curtains
+- Virga / evaporation
+
+**Lightning & Transitions**
+- Lightning frequency
+- Lightning brightness and branching
+- Thunder volume
+- Storm darkness
+- Weather transition speed
+- Storm darkness
+- Weather transition speed
 
 ## Controls
 
 - **H** — toggle weather HUD
-- **R** — open precipitation radar
-- **M** — open weather settings
+- **R** — open interactive weather radar
+- **M** — open Atmosphere settings
 
 The default bindings can be changed in Minecraft's Controls menu.
 
@@ -47,14 +76,12 @@ Requires JDK 21 and Gradle 8.8. From the project directory run:
 gradle build
 ```
 
-The mod JAR is written to `build/libs/atmosphere-0.4.1.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
+The mod JAR is written to `build/libs/atmosphere-0.5.0.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
 
-## Rendering scope and limitations
+## Rendering and simulation scope
 
-Clouds use continuous spatial density fields rendered as connected 3D surface meshes. Cumulonimbus towers use a separate connected ring-built volume and anvil layer. This is a more structured cloud system than the previous per-cell lobes, but it is **not yet a fully ray-marched volumetric shader**. Physically-based light scattering, individual cloud self-shadowing and world-position cloud shadow maps remain future work.
+Clouds remain procedural 3D surface meshes rather than a fully ray-marched volumetric shader. This version increases mesh density, smooths cloud-edge alpha, and changes mammatus geometry, but physically based light scattering, individual cloud self-shadowing and world-position shadow maps remain future work.
 
-Cloud heights are mapped into Minecraft's vertical coordinate range; they are atmospheric proportions rather than literal real-world metre-to-block measurements. Weather simulation and cloud rendering remain client-side. Multiplayer weather synchronization and server-authoritative weather are not implemented yet.
-
-Vanilla Overworld clouds remain suppressed in all Atmosphere settings. Turning off Atmosphere clouds leaves no vanilla cloud fallback.
+Weather transitions are client-side eased regional samples. They provide visible approach/development/dissipation rather than server-authoritative, network-synchronised weather fronts. Radar is generated from the local deterministic weather field. Rain curtains and virga are visual precipitation effects; precipitation does not yet wet blocks or accumulate snow in the world.
 
 No NeoForge dependencies, metadata, classes or build plugins are used.

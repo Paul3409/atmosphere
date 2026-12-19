@@ -4,11 +4,11 @@ license="MIT"
 
 [[mods]]
 modId="atmosphere"
-version="0.4.1"
+version="0.5.0"
 displayName="Atmosphere"
 authors="Paul3409"
 description='''
-A Forge-only regional weather simulation with layered cloud systems, storm towers, nimbostratus precipitation shields and dynamic atmospheric lighting for Minecraft 1.21.1.
+A Forge-only weather overhaul with progressive storm transitions, interactive radar, cloud formations, precipitation curtains, virga, and configurable lightning for Minecraft 1.21.1.
 '''
 
 [[dependencies.atmosphere]]

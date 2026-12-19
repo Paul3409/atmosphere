@@ -103,10 +103,10 @@ public final class AtmosphereCloudRenderer {
                                    WeatherSnapshot weather, double camX, double camY, double camZ,
                                    double elapsed, int quality, long dayTime) {
         int maxCells = switch (quality) {
-            case 1 -> 24;
-            case 3 -> 40;
-            case 4 -> 48;
-            default -> 32;
+            case 1 -> 56;
+            case 3 -> 112;
+            case 4 -> 144;
+            default -> 84;
         };
         int cellsX = clamp((int) Math.ceil(layer.halfWidth() * 2.0 / desiredCellSize(quality)),
                 12, maxCells);
@@ -119,7 +119,8 @@ public final class AtmosphereCloudRenderer {
         double drift = elapsed * 0.00018;
         double driftX = wind.directionX * drift;
         double driftZ = wind.directionZ * drift;
-        double threshold = 0.85 - layer.coverage() * 0.72;
+        double densityAdjustment = (3 - AtmosphereClientState.cloudDensity) * 0.055;
+        double threshold = 0.85 - layer.coverage() * 0.72 + densityAdjustment;
         boolean solidSheet = layer.type() == CloudType.NIMBOSTRATUS
                 || layer.type() == CloudType.ALTOSTRATUS
                 || layer.type() == CloudType.STRATUS;
@@ -187,22 +188,22 @@ public final class AtmosphereCloudRenderer {
         WindBasis wind = WindBasis.from(weather);
         int towerCount = weather.weather() == WeatherType.SUPERCELL ? 1 : 2;
         int segments = switch (quality) {
-            case 1 -> 28;
-            case 3 -> 44;
-            case 4 -> 52;
-            default -> 36;
+            case 1 -> 36;
+            case 3 -> 64;
+            case 4 -> 76;
+            default -> 48;
         };
         int rings = switch (quality) {
-            case 1 -> 12;
-            case 3 -> 18;
-            case 4 -> 22;
-            default -> 15;
+            case 1 -> 16;
+            case 3 -> 25;
+            case 4 -> 30;
+            default -> 20;
         };
 
         // Broad lower base, narrowing mid-level updraft, then a modestly
         // expanding glaciated crown. The anvil is rendered as its own layer.
-        double[] radii = {0.82, 0.95, 0.91, 0.82, 0.72, 0.63,
-                0.56, 0.52, 0.51, 0.55, 0.62, 0.68};
+        double[] radii = {0.92, 0.98, 0.93, 0.84, 0.74, 0.65,
+                0.60, 0.58, 0.61, 0.67, 0.74, 0.80};
         float[] top = topColor(layer, weather, dayTime);
         float[] base = undersideColor(layer, weather, dayTime);
         double downwindOffset = weather.weather() == WeatherType.SUPERCELL ? 170.0 : 125.0;
@@ -301,55 +302,55 @@ public final class AtmosphereCloudRenderer {
                                       WeatherSnapshot weather, double camX, double camY, double camZ,
                                       double elapsed, int quality, long dayTime) {
         WindBasis wind = WindBasis.from(weather);
-        int columns = quality >= 3 ? 9 : 7;
-        int rows = quality >= 3 ? 7 : 5;
-        double gapX = layer.halfWidth() * 2.0 / columns;
-        double gapZ = layer.halfDepth() * 2.0 / rows;
+        // Jittered placement avoids a visible row/column lattice.
+        int pouchCount = quality >= 3 ? 26 : 17;
         float[] color = undersideColor(layer, weather, dayTime);
         int quads = 0;
+        for (int pouch = 0; pouch < pouchCount; pouch++) {
+            double u = unit(pouch, layer.seed(), 13);
+            double v = unit(pouch, layer.seed() + 7, 29);
+            double localX = (u * 2.0 - 1.0) * layer.halfWidth();
+            double localZ = (v * 2.0 - 1.0) * layer.halfDepth();
+            double field = valueNoise(localX * 0.0042, localZ * 0.0042, layer.seed() + 111);
+            if (field < 1.0 - layer.coverage() * 0.82) continue;
 
-        for (int ix = 0; ix < columns; ix++) {
-            for (int iz = 0; iz < rows; iz++) {
-                double jitterX = (unit(ix, iz, layer.seed()) - 0.5) * gapX * 0.72;
-                double jitterZ = (unit(ix, iz, layer.seed() + 3) - 0.5) * gapZ * 0.72;
-                double localX = -layer.halfWidth() + gapX * (ix + 0.5) + jitterX;
-                double localZ = -layer.halfDepth() + gapZ * (iz + 0.5) + jitterZ;
-                double presence = valueNoise(localX * 0.012, localZ * 0.012, layer.seed() + 111);
-                if (presence < 1.0 - layer.coverage() * 0.72) continue;
-
-                Point world = worldPoint(localX, localZ, layer, wind, camX, camZ);
-                double radius = 5.0 + unit(ix, iz, layer.seed() + 9) * 6.0;
-                double length = 10.0 + unit(ix, iz, layer.seed() + 13) * 12.0;
-                quads += addMammatusDrop(buffer, pose, world.x - camX,
-                        layer.topY() - camY, world.z - camZ, radius, length,
-                        color, layer.opacity() * (float) (0.72 + presence * 0.2),
-                        quality >= 3 ? 14 : 10);
-            }
+            Point world = worldPoint(localX, localZ, layer, wind, camX, camZ);
+            double radius = 7.0 + unit(pouch, layer.seed() + 9, 41) * 9.0;
+            double depth = 4.0 + unit(pouch, layer.seed() + 13, 53) * 4.5;
+            double sway = Math.sin(elapsed * 0.001 + pouch * 0.8) * 0.8;
+            quads += addMammatusPouch(buffer, pose, world.x - camX + sway,
+                    layer.baseY() - camY, world.z - camZ, radius, depth,
+                    color, layer.opacity() * (float) (0.58 + field * 0.24),
+                    quality >= 3 ? 20 : 14);
         }
         return quads;
     }
 
-    private static int addMammatusDrop(BufferBuilder buffer, Matrix4f pose,
-                                       double x, double topY, double z, double radius,
-                                       double length, float[] color, float alpha, int segments) {
-        double[] ringScale = {0.48, 0.78, 1.0, 0.96, 0.78, 0.48, 0.19, 0.035};
-        int rings = ringScale.length;
+    /**
+     * Broad, shallow, rounded pouch fused into the cloud underside.
+     * The old pointed drop profile looked like upside-down raindrops.
+     */
+    private static int addMammatusPouch(BufferBuilder buffer, Matrix4f pose,
+                                        double x, double undersideY, double z, double radius,
+                                        double depth, float[] color, float alpha, int segments) {
+        double[] radial = {0.76, 0.94, 1.0, 0.96, 0.84, 0.66, 0.43, 0.20, 0.035};
         int quads = 0;
-        for (int ring = 0; ring < rings - 1; ring++) {
-            double y0 = topY - length * ring / (rings - 1.0);
-            double y1 = topY - length * (ring + 1) / (rings - 1.0);
+        for (int ring = 0; ring < radial.length - 1; ring++) {
+            double y0 = undersideY - depth * ring / (radial.length - 1.0);
+            double y1 = undersideY - depth * (ring + 1) / (radial.length - 1.0);
             for (int segment = 0; segment < segments; segment++) {
                 double a0 = Math.PI * 2.0 * segment / segments;
                 double a1 = Math.PI * 2.0 * (segment + 1) / segments;
-                double r0 = radius * ringScale[ring];
-                double r1 = radius * ringScale[ring + 1];
-
+                double r0 = radius * radial[ring];
+                double r1 = radius * radial[ring + 1];
+                float shade = 0.78F - (float) ring / radial.length * 0.16F;
+                float[] pouchColor = {color[0] * shade, color[1] * shade, color[2] * shade};
                 emitQuad(buffer, pose,
                         x + Math.cos(a0) * r0, y0, z + Math.sin(a0) * r0,
                         x + Math.cos(a1) * r0, y0, z + Math.sin(a1) * r0,
                         x + Math.cos(a1) * r1, y1, z + Math.sin(a1) * r1,
                         x + Math.cos(a0) * r1, y1, z + Math.sin(a0) * r1,
-                        color, alpha, 1, 1, 1, 1);
+                        pouchColor, alpha, 1, 1, 1, 1);
                 quads++;
             }
         }
@@ -377,25 +378,27 @@ public final class AtmosphereCloudRenderer {
                                      double localX, double localZ, CloudLayer layer,
                                      double threshold, boolean solidSheet, double elapsed) {
         double density = densityAt(worldX, worldZ, layer.seed(), elapsed);
-        double mask = smoothstep(threshold - 0.075, threshold + (solidSheet ? 0.10 : 0.20), density);
+        double softness = 0.06 + AtmosphereClientState.cloudSoftness * 0.045;
+        double mask = smoothstep(threshold - softness,
+                threshold + softness * (solidSheet ? 1.15 : 1.65), density);
         double edgeX = localX / layer.halfWidth();
         double edgeZ = localZ / layer.halfDepth();
         double edgeDistance = Math.sqrt(edgeX * edgeX + edgeZ * edgeZ);
-        double edgeFade = 1.0 - smoothstep(0.90, 1.0, edgeDistance);
+        double edgeFade = 1.0 - smoothstep(0.73, 1.02, edgeDistance);
         return clamp(mask * edgeFade, 0.0, 1.0);
     }
 
     private static double densityAt(double x, double z, int seed, double elapsed) {
-        double warpX = (valueNoise(x * 0.0015, z * 0.0015, seed + 17) - 0.5) * 54.0;
-        double warpZ = (valueNoise(x * 0.0015, z * 0.0015, seed + 31) - 0.5) * 54.0;
+        double warpX = (valueNoise(x * 0.0011, z * 0.0011, seed + 17) - 0.5) * 92.0;
+        double warpZ = (valueNoise(x * 0.0011, z * 0.0011, seed + 31) - 0.5) * 92.0;
         double wx = x + warpX;
         double wz = z + warpZ;
-        double broad = valueNoise(wx * 0.00165, wz * 0.00165, seed + 1);
-        double medium = valueNoise(wx * 0.0051, wz * 0.0051, seed + 2);
-        double fine = valueNoise(wx * 0.014, wz * 0.014, seed + 3);
-        double billow = valueNoise(wx * 0.0028 + elapsed * 0.000002,
-                wz * 0.0028 - elapsed * 0.0000014, seed + 7);
-        return clamp(broad * 0.45 + medium * 0.28 + fine * 0.10 + billow * 0.17, 0.0, 1.0);
+        double broad = valueNoise(wx * 0.00105, wz * 0.00105, seed + 1);
+        double medium = valueNoise(wx * 0.0038, wz * 0.0038, seed + 2);
+        double fine = valueNoise(wx * 0.0105, wz * 0.0105, seed + 3);
+        double billow = valueNoise(wx * 0.0020 + elapsed * 0.0000014,
+                wz * 0.0020 - elapsed * 0.0000010, seed + 7);
+        return clamp(broad * 0.49 + medium * 0.27 + fine * 0.07 + billow * 0.17, 0.0, 1.0);
     }
 
     private static Point worldPoint(double localX, double localZ, CloudLayer layer,
@@ -528,10 +531,10 @@ public final class AtmosphereCloudRenderer {
 
     private static double desiredCellSize(int quality) {
         return switch (quality) {
-            case 1 -> 64.0;
-            case 3 -> 38.0;
-            case 4 -> 32.0;
-            default -> 48.0;
+            case 1 -> 48.0;
+            case 3 -> 22.0;
+            case 4 -> 17.0;
+            default -> 30.0;
         };
     }
 

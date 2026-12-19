@@ -7,7 +7,6 @@ import de.paul3409.atmosphere.weather.WeatherType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.api.distmarker.Dist;
@@ -16,7 +15,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Client-side sampling, precipitation, storm and cloud-stage driver. */
+/** Client-side weather sampling, particles, storm effects and render hooks. */
 @Mod.EventBusSubscriber(modid = Atmosphere.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class AtmosphereClientEvents {
     private AtmosphereClientEvents() {}
@@ -31,11 +30,13 @@ public final class AtmosphereClientEvents {
         if (level == null || player == null) return;
 
         long gameTime = level.getGameTime();
-        WeatherSnapshot current = AtmosphereClientState.current();
-        if (current == null || gameTime % 10L == 0L) {
-            AtmosphereClientState.setCurrent(WeatherSimulation.sample(level, player.blockPosition(), gameTime));
-            current = AtmosphereClientState.current();
+        if (AtmosphereClientState.current() == null || gameTime % 100L == 0L) {
+            AtmosphereClientState.setCurrent(
+                    WeatherSimulation.sample(level, player.blockPosition(), gameTime));
         }
+        AtmosphereClientState.tick(gameTime);
+        WeatherSnapshot current = AtmosphereClientState.current();
+        if (current == null) return;
 
         if (AtmosphereKeyMappings.HUD.consumeClick()) {
             AtmosphereClientState.toggleHud();
@@ -47,7 +48,8 @@ public final class AtmosphereClientEvents {
             minecraft.setScreen(new AtmosphereSettingsScreen());
         }
 
-        if (gameTime % 3L == 0L) {
+        int tickInterval = AtmosphereClientState.particleSize >= 3 ? 1 : 2;
+        if (gameTime % tickInterval == 0L) {
             spawnPrecipitation(level, player, current);
         }
         AtmosphereStormEffects.tick(level, player, current);
@@ -64,45 +66,59 @@ public final class AtmosphereClientEvents {
                 event.getPoseStack(), cameraPosition.x, cameraPosition.y, cameraPosition.z);
     }
 
+    @SubscribeEvent
+    public static void renderPrecipitationAtWeatherStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null) return;
+        var camera = event.getCamera().getPosition();
+        AtmospherePrecipitationRenderer.render(minecraft.level, event.getPoseStack(),
+                camera.x, camera.y, camera.z);
+    }
+
     private static void spawnPrecipitation(net.minecraft.client.multiplayer.ClientLevel level,
                                            LocalPlayer player, WeatherSnapshot weather) {
-        if (!AtmosphereClientState.precipitationEnabled || weather.precipitation() < 0.10
-                || !weather.weather().hasPrecipitation()) {
-            return;
-        }
+        if (!AtmosphereClientState.precipitationEnabled || !weather.weather().hasPrecipitation()) return;
+        int density = AtmosphereClientState.densityFor(weather.weather());
+        if (density <= 0 || weather.precipitation() < 0.08) return;
 
-        int amount = Math.max(1, (int) Math.round(weather.precipitation()
-                * (2 + AtmosphereClientState.particleDensity * 2)));
+        double sizeScale = switch (AtmosphereClientState.particleSize) {
+            case 1 -> 0.72;
+            case 3 -> 1.30;
+            case 4 -> 1.62;
+            default -> 1.0;
+        };
+        int amount = Math.max(1, (int) Math.round(
+                (1.0 + density * 1.8) * weather.precipitation() * sizeScale));
+        boolean virga = AtmosphereClientState.virgaEnabled
+                && (weather.relativeHumidity() < 0.82 || weather.precipitation() < 0.48);
+
         for (int i = 0; i < amount; i++) {
-            double x = player.getX() + player.getRandom().nextDouble() * 24.0 - 12.0;
-            double z = player.getZ() + player.getRandom().nextDouble() * 24.0 - 12.0;
+            double spread = 22.0 + density * 2.5;
+            double x = player.getX() + player.getRandom().nextDouble() * spread * 2.0 - spread;
+            double z = player.getZ() + player.getRandom().nextDouble() * spread * 2.0 - spread;
             int columnX = (int) Math.floor(x);
             int columnZ = (int) Math.floor(z);
             int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, columnX, columnZ);
-            int y = Math.max(player.blockPosition().getY() + 8, surfaceY + 2);
-            y = Math.min(y, player.blockPosition().getY() + 18);
+            double evaporationHeight = virga
+                    ? 18.0 + (0.82 - weather.relativeHumidity()) * 210.0
+                    + (0.48 - weather.precipitation()) * 28.0 : 0.0;
+            int minY = surfaceY + (int) evaporationHeight + 2;
+            int maxY = Math.max(minY + 2, player.blockPosition().getY() + 18);
+            int y = minY + player.getRandom().nextInt(Math.max(1, maxY - minY + 1));
+            if (y > player.blockPosition().getY() + 28) continue;
             BlockPos spawnPos = BlockPos.containing(x, y, z);
             if (!level.canSeeSky(spawnPos)) continue;
 
-            ParticleOptions particle = chooseParticle(weather.weather(), player.getRandom().nextFloat());
-            double windX = weather.windX() * 0.012;
-            double windZ = weather.windZ() * 0.012;
-            double fallSpeed = switch (weather.weather()) {
-                case HAIL -> -0.55;
-                case SNOW -> -0.025;
-                case SLEET -> -0.14;
-                default -> -0.24;
-            };
-            level.addParticle(particle, x, y, z, windX, fallSpeed, windZ);
+            if ((weather.weather() == WeatherType.RAIN || weather.weather() == WeatherType.THUNDERSTORM
+                    || weather.weather() == WeatherType.SUPERCELL) && player.getRandom().nextFloat() < 0.08F) {
+                level.addParticle(ParticleTypes.SPLASH, x, surfaceY + 1.02, z,
+                        windX * 0.3, 0.025, windZ * 0.3);
+            }
+            if (weather.weather() == WeatherType.HAIL && player.getRandom().nextFloat() < 0.16F) {
+                level.addParticle(ParticleTypes.CRIT, x, y, z, windX * 0.4, -0.15, windZ * 0.4);
+            }
         }
     }
 
-    private static ParticleOptions chooseParticle(WeatherType weather, float roll) {
-        return switch (weather) {
-            case SNOW -> ParticleTypes.SNOWFLAKE;
-            case SLEET -> roll < 0.5F ? ParticleTypes.RAIN : ParticleTypes.SNOWFLAKE;
-            case HAIL -> ParticleTypes.ITEM_SNOWBALL;
-            default -> ParticleTypes.RAIN;
-        };
-    }
 }

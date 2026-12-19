@@ -22,7 +22,7 @@ public final class AtmosphereHud {
         int x = 8;
         int y = 8;
         int width = 186;
-        int height = 105;
+        int height = 119;
         int accent = weather.weather().isConvective() ? 0xFFFF9A55 : 0xFF78C9F0;
 
         graphics.fill(x - 4, y - 4, x + width, y + height, 0xB80B1722);
@@ -44,5 +44,9 @@ public final class AtmosphereHud {
                 : "Cloud mesh: " + AtmosphereCloudRenderer.getVisibleCellCount() + " quads";
         graphics.drawString(minecraft.font, cloudStatus, x + 4, y + 73, 0xFF91A9B8, false);
         graphics.drawString(minecraft.font, "H HUD   R Radar   M Settings", x + 4, y + 87, 0xFF91A9B8, false);
+        String transition = AtmosphereClientState.transitionPhase();
+        if (!transition.isEmpty()) {
+            graphics.drawString(minecraft.font, transition, x + 4, y + 101, 0xFFFFC77A, false);
+        }
     }
 }
