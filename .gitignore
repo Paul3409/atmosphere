@@ -1,9 +1,0 @@
-.gradle/
-build/
-run/
-logs/
-crash-reports/
-.idea/
-*.iml
-.DS_Store
-Thumbs.db
