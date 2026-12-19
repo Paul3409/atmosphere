@@ -28,10 +28,13 @@ public final class Atmosphere {
     }
 
     /** Applies a GUI-selected preset to the authoritative local-world simulation. */
+    public static int controlMode() { return instance == null || instance.weatherEngine == null ? -1 : instance.weatherEngine.controlMode(); }
+
     public static void applyWeatherControl(net.minecraft.world.entity.player.Player player, int mode) {
         if (instance == null || !(player instanceof ServerPlayer serverPlayer)
                 || serverPlayer.serverLevel() != serverPlayer.getServer().overworld()) return;
         if (instance.weatherEngine != null) instance.weatherEngine.setControlMode(mode);
+        if (instance.worldData != null) instance.worldData.setControlMode(mode);
     }
 
     @SubscribeEvent
@@ -42,6 +45,7 @@ public final class Atmosphere {
             worldData = WeatherWorldData.get(overworld);
             weatherEngine = new WeatherEngine(seed, worldData.state(), worldData.updateCount(),
                 worldData.daysPerYear(), worldData.calendarDayOffset());
+            weatherEngine.setControlMode(worldData.controlMode());
             activeWorldSeed = seed;
             LOGGER.info("Atmosphere simulation loaded for world; persisted updates={}", worldData.updateCount());
         }
