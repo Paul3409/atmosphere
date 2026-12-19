@@ -34,6 +34,6 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: atmosphere-forge-1.21.1-0.4.0
-          path: build/libs/atmosphere-0.4.0.jar
+          name: atmosphere-forge-1.21.1-0.4.1
+          path: build/libs/atmosphere-0.4.1.jar
           if-no-files-found: error

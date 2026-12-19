@@ -1,18 +1,35 @@
-# Atmosphere 0.4.0 — Forge 1.21.1
+# Atmosphere 0.4.1 — Forge 1.21.1
 
 Atmosphere is a regional weather and custom cloud overhaul for **Minecraft 1.21.1 on Forge only**. It requires Java 21 and Forge 52.1.22 or newer in the 52.1.x line.
 
-## 0.4 cloud and dynamic atmosphere update
+## 0.4.1 — Natural cloud distribution and storm systems
 
-- Replaces repeated smooth capsule meshes with noise-displaced 3D cloud formations.
-- Distinct formations for cirrus, cirrostratus, altocumulus, altostratus, stratus, stratocumulus, nimbostratus, cumulus, towering cumulus, cumulonimbus and anvil clouds.
-- Convective formations use stacked vertical towers and broad anvil tops; layered clouds use wide, flattened connected sheets.
-- Multi-scale surface displacement, irregular lobe sizes, flattened cloud bases and top/bottom shading.
-- New weather-tinted sky dome drawn between the sky and terrain passes. Storms and heavy precipitation darken the sky without reintroducing vanilla clouds.
-- Forge lightmap adjustment reduces sky illumination during overcast, rain, hail and thunderstorms while preserving block-emitted light.
-- Weather-dependent fog tint and thick storm-horizon fog.
-- Manual weather presets now change cloud family, cloud cover, cloud growth and precipitation together. Thunderstorm and supercell presets no longer inherit a cirrostratus forecast.
-- Settings now include Low / Medium / High / Ultra cloud detail, cloud shading and Low / Medium / High atmospheric lighting.
+### Cloud distribution
+- Replaces one-cloud-type-per-region rendering with simultaneous high-, mid- and low-level cloud layers.
+- Uses continuous multi-scale spatial density fields and domain warping to create connected cloud formations rather than repeated capsule/ellipsoid meshes.
+- Cloud coverage controls gaps and fragments: scattered cumulus, broken stratocumulus, thin high cloud and nearly continuous precipitation shields.
+- Cloud fields are wind-aligned and advect slowly without the unbounded displacement bug from early prototypes.
+- Adds cirrocumulus, cumulus congestus, lenticular cloud, mammatus, shelf cloud and fractus cloud families.
+- Retains separate altitude ranges for high, middle, low and vertically-developed cloud systems.
+
+### Rain systems
+- Adds broad, wind-aligned nimbostratus shields for steady rain, snow and sleet.
+- Nimbostratus decks span large regions with very high coverage and few clear-sky holes.
+- Adds higher altostratus layers and low fractus/scud fragments beneath precipitation decks.
+- Keeps shower clouds broken and cellular rather than turning every rain event into an overcast sheet.
+
+### Thunderstorms and hail
+- Replaces stacked isolated storm blobs with a connected ring-built cumulonimbus tower.
+- Gives storm towers broad bases, narrower rising cores and high glaciated tops.
+- Adds wide, wind-spread anvil layers above the storm tops.
+- Adds shelf-cloud formations at the leading edge and mammatus pouches below severe storm bases.
+- Uses larger and taller storm profiles for supercells than ordinary thunderstorms.
+- Manual hail, thunderstorm and supercell settings generate their corresponding cloud systems.
+
+### Atmosphere and visibility
+- Reduces the previous blanket storm fog that washed out the landscape.
+- Keeps weather-dependent sky tint and sky-light attenuation.
+- Keeps vanilla Overworld cloud rendering disabled.
 
 ## Controls
 
@@ -30,13 +47,13 @@ Requires JDK 21 and Gradle 8.8. From the project directory run:
 gradle build
 ```
 
-The mod JAR is written to `build/libs/atmosphere-0.4.0.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
+The mod JAR is written to `build/libs/atmosphere-0.4.1.jar`. GitHub Actions builds the project on pushes and pull requests and uploads the JAR as an artifact.
 
-## Rendering scope
+## Rendering scope and limitations
 
-Clouds are now irregular, noise-sculpted 3D surface formations rather than the previous repeated ellipsoids. They use multiple displaced mesh layers and family-specific silhouettes. This milestone is **not yet a fully ray-marched volumetric shader**: light scattering, physically correct cloud self-shadowing and world-position cloud shadows remain future work.
+Clouds use continuous spatial density fields rendered as connected 3D surface meshes. Cumulonimbus towers use a separate connected ring-built volume and anvil layer. This is a more structured cloud system than the previous per-cell lobes, but it is **not yet a fully ray-marched volumetric shader**. Physically-based light scattering, individual cloud self-shadowing and world-position cloud shadow maps remain future work.
 
-The sky tint and sky-light dimming react to the local weather sample. Cloud shading is a broad regional approximation, not a directional shadow map that projects each individual cloud onto terrain. Weather and rendering remain client-side; vanilla world rain state, block wetness, crop hydration and snow accumulation are not modified. Multiplayer weather synchronization and server-authoritative weather remain future work.
+Cloud heights are mapped into Minecraft's vertical coordinate range; they are atmospheric proportions rather than literal real-world metre-to-block measurements. Weather simulation and cloud rendering remain client-side. Multiplayer weather synchronization and server-authoritative weather are not implemented yet.
 
 Vanilla Overworld clouds remain suppressed in all Atmosphere settings. Turning off Atmosphere clouds leaves no vanilla cloud fallback.
 

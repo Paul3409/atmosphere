@@ -58,7 +58,7 @@ public record WeatherSnapshot(
                 forcedPrecipitation = 0.72;
             }
             case SHOWERS -> {
-                forcedCloud = CloudType.TOWERING_CUMULUS;
+                forcedCloud = CloudType.CUMULUS_CONGESTUS;
                 forcedCover = 0.79;
                 forcedGrowth = 0.34;
                 forcedPrecipitation = 0.68;

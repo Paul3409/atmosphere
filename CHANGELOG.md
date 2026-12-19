@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.1 — Natural cloud distribution and storm systems
+
+- Added a cloud profile system that generates overlapping cloud layers from the local weather state.
+- Replaced repeated per-cell cloud lobes with connected mesh sheets driven by multi-scale spatial density fields.
+- Added natural coverage masks for thin high clouds, scattered cumulus, broken mid-level clouds and continuous precipitation decks.
+- Added cirrocumulus, cumulus congestus, lenticular, mammatus, shelf-cloud and fractus cloud families.
+- Added long, wind-aligned nimbostratus and altostratus precipitation shields for steady rain, snow and sleet.
+- Added a connected ring-built cumulonimbus tower with a broad base, narrowing updraft column and high storm top.
+- Added broad wind-spread anvil layers, shelf clouds and mammatus beneath severe storm formations.
+- Made automatic precipitation classifications select nimbostratus or cumulonimbus families instead of retaining unrelated high-level cloud labels.
+- Reduced blanket thunderstorm fog so terrain remains visible during storms.
+- Updated the build, mod metadata and CI artifact to 0.4.1.
+
+### Known limitations
+
+Clouds are connected procedural surface meshes, not a fully ray-marched volumetric shader. Physical light scattering, cloud self-shadowing and projected world cloud shadows are not implemented. Weather and rendering remain client-side; server-authoritative multiplayer synchronization and vanilla world precipitation effects remain future work.
+
 ## 0.4.0 — Realistic cloud formations and dynamic atmosphere
 
 - Replaced smooth capsule-like clouds with noise-displaced 3D cloud formations.
@@ -12,10 +29,6 @@
 - Added cloud-shading and atmospheric-lighting controls.
 - Corrected manual weather presets so their cloud type, cloud cover, cloud growth and precipitation agree with the selected weather.
 - Kept the vanilla Overworld cloud and vanilla precipitation render passes suppressed.
-
-### Known limitations
-
-Clouds are noise-sculpted 3D surface meshes, not a ray-marched volumetric shader. Physical light scattering, individual cloud shadow maps and truly local cloud shadows are not implemented yet. Weather and rendering remain client-side; server-authoritative multiplayer synchronization and vanilla world precipitation effects remain future work.
 
 ## 0.3.1 — Cloud visibility fix
 

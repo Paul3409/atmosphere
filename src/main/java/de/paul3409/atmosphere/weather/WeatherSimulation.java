@@ -101,7 +101,8 @@ public final class WeatherSimulation {
         }
         if (cover < 0.42) {
             if (pressure < 1008.0) return CloudType.ALTOSTRATUS;
-            return cover > 0.30 ? CloudType.ALTOCUMULUS : CloudType.CIRROSTRATUS;
+            if (humidity > 0.66) return CloudType.ALTOCUMULUS;
+            return cover > 0.30 ? CloudType.CIRROCUMULUS : CloudType.CIRROSTRATUS;
         }
         if (instability > 0.63 && cover > 0.54) return CloudType.TOWERING_CUMULUS;
         if (cover > 0.88 && instability < 0.38) return CloudType.STRATUS;

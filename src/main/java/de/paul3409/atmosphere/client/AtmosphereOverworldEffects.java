@@ -81,10 +81,14 @@ public final class AtmosphereOverworldEffects extends DimensionSpecialEffects {
     @Override
     public boolean isFoggyAt(int x, int y) {
         WeatherSnapshot weather = AtmosphereClientState.current();
+        // Avoid the old blanket fog below Y=150, which erased the landscape
+        // during every thunderstorm. Reserve denser fog for ground-level severe
+        // precipitation only.
         return weather != null
-                && weather.weather().isConvective()
-                && weather.cloudCover() > 0.88
-                && y < 150;
+                && weather.precipitation() > 0.92
+                && (weather.weather() == WeatherType.SUPERCELL
+                    || weather.weather() == WeatherType.HAIL)
+                && y < 82;
     }
 
     public static float weatherDarkness(WeatherType weather) {
