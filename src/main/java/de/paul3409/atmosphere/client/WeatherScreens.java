@@ -149,7 +149,8 @@ public final class WeatherScreens {
                 y += 42;
                 if (ClientWeatherData.historySize() > 1 && prev != null) {
                     g.drawString(font, "Trend seit letzter Messung:", x + 2, y + 2, ACCENT, false);
-                    g.drawString(font, "Temperatur " + ClientWeatherData.trend(s.temperatureCelsius(), prev.temperatureCelsius(), " °C")
+                    g.drawString(font, "Temperatur " + ClientWeatherData.trend(celsius ? s.temperatureCelsius() : s.temperatureCelsius() * 9 / 5 + 32,
+                        celsius ? prev.temperatureCelsius() : prev.temperatureCelsius() * 9 / 5 + 32, celsius ? " °C" : " °F")
                         + " · Druck " + ClientWeatherData.trend(s.pressureHpa(), prev.pressureHpa(), " hPa"), x + 2, y + 15, MUTED, false);
                     g.drawString(font, "Wind " + ClientWeatherData.trend(s.windSpeedKmh(), prev.windSpeedKmh(), " km/h")
                         + " · Feuchte " + ClientWeatherData.trend(s.relativeHumidity() * 100, prev.relativeHumidity() * 100, " %"), x + 2, y + 28, MUTED, false);
