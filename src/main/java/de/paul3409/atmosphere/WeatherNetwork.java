@@ -19,7 +19,7 @@ public final class WeatherNetwork {
                 () -> Atmosphere.applyWeatherControl(context.player(), payload.mode())));
         event.registrar("1").playToClient(WeatherSyncPayload.TYPE, WeatherSyncPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(
-                () -> ClientWeatherData.accept(payload.toState())));
+                () -> ClientWeatherData.accept(payload.toState(), payload.controlMode())));
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, WeatherState state) {
