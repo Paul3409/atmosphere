@@ -2,17 +2,17 @@ package de.paul3409.atmosphere;
 
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.RegistryObject;
 
 /** Custom precipitation particle type registrations. */
 public final class ParticleRegistry {
     public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLE_TYPES =
         DeferredRegister.create(Registries.PARTICLE_TYPE, Atmosphere.MOD_ID);
 
-    public static final RegistryObject<SimpleParticleType> RAIN =
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> RAIN =
         PARTICLE_TYPES.register("rain", () -> new SimpleParticleType(false));
-    public static final RegistryObject<SimpleParticleType> SNOW =
+    public static final DeferredHolder<net.minecraft.core.particles.ParticleType<?>, SimpleParticleType> SNOW =
         PARTICLE_TYPES.register("snow", () -> new SimpleParticleType(false));
 
     private ParticleRegistry() {}
