@@ -7,7 +7,6 @@ public final class WeatherEngine {
     private static final long RANDOM_STEP = 0x9E3779B97F4A7C15L;
     private static final double UPDATE_STEP_HPA = 0.12;
     private static final double UPDATE_STEP_FRACTION = 0.08;
-
     private final long worldSeed;
     private long updateCount;
     private long lastLoggedUpdate = -1;
@@ -42,7 +41,6 @@ public final class WeatherEngine {
         double synopticWave = Math.sin(updateCount / 55.0) + 0.32 * Math.sin(updateCount / 19.0);
         double pressureTarget = clamp(1013.0 - synopticWave * 8.5 + noise * 1.8, 985.0, 1040.0);
         pressureHpa = approach(pressureHpa, pressureTarget, UPDATE_STEP_HPA);
-
         double humidityTarget = clamp(0.57 + (1013.0 - pressureHpa) * 0.014 + noise * 0.12, 0.25, 0.98);
         humidity = approach(humidity, humidityTarget, UPDATE_STEP_FRACTION);
         double cloudTarget = clamp(0.42 + (1013.0 - pressureHpa) * 0.035 + (humidity - 0.50) * 0.72, 0.0, 1.0);
@@ -52,13 +50,10 @@ public final class WeatherEngine {
         long timeOfDay = Math.floorMod(gameTime, 24_000L);
         double seasonalCycle = 12.0 * Math.cos(2.0 * Math.PI * (day - 18.0) / 48.0);
         double dailyCycle = 5.0 * Math.cos(2.0 * Math.PI * (timeOfDay - 15_000.0) / 24_000.0);
-
         double windTarget = clamp(4.0 + Math.max(0.0, 1013.0 - pressureHpa) * 0.75
             + Math.abs(pressureTarget - pressureHpa) * 0.45, 0.0, 95.0);
         windSpeedKmh = approach(windSpeedKmh, windTarget, 0.35);
-        if (random.nextDouble() < 0.22) {
-            windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
-        }
+        if (random.nextDouble() < 0.22) windDirection = windDirection.rotate(random.nextBoolean() ? 1 : -1);
         double gust = Math.min(140.0, windSpeedKmh + 2.0 + random.nextDouble() * 8.0);
         double temperature = 9.0 + seasonalCycle + dailyCycle - cloudiness * 1.4
             - (humidity > 0.85 ? 1.0 : 0.0);
@@ -67,8 +62,19 @@ public final class WeatherEngine {
         double intensity = 0.0;
         if (cloudiness >= 0.72 && humidity >= 0.78) {
             intensity = clamp((cloudiness - 0.68) * 1.8 + (humidity - 0.72) * 1.4, 0.0, 1.0);
-            precipitation = temperature <= 1.5
-                ? WeatherState.Precipitation.SNOW : WeatherState.Precipitation.RAIN;
+            if (temperature <= 1.5) {
+                precipitation = temperature >= -2.5 && windSpeedKmh >= 12.0
+                    ? WeatherState.Precipitation.GRAUPEL : WeatherState.Precipitation.SNOW;
+            } else {
+                precipitation = WeatherState.Precipitation.RAIN;
+                // Hail requires a warm, unstable, very moist convective environment.
+                if (temperature >= 18.0 && humidity >= 0.88 && cloudiness >= 0.90
+                    && windSpeedKmh >= 22.0 && intensity >= 0.55
+                    && random.nextDouble() < 0.18) {
+                    precipitation = WeatherState.Precipitation.HAIL;
+                    intensity = Math.max(0.55, intensity);
+                }
+            }
         }
         latest = new WeatherState(gameTime, pressureHpa, cloudiness, humidity, temperature,
             windSpeedKmh, gust, windDirection, precipitation, intensity);
@@ -77,19 +83,15 @@ public final class WeatherEngine {
 
     public WeatherState current() { return latest; }
     public long updateCount() { return updateCount; }
-
-    /** Limits diagnostic output to roughly once per in-game day. */
     public boolean shouldLogStatus() {
         long currentDay = Math.floorDiv(latest.gameTime(), 24_000L);
         if (currentDay == lastLoggedUpdate) return false;
         lastLoggedUpdate = currentDay;
         return true;
     }
-
     private static double approach(double current, double target, double maximumStep) {
         return current + clamp(target - current, -maximumStep, maximumStep);
     }
-
     private static double clamp(double value, double minimum, double maximum) {
         return Math.max(minimum, Math.min(maximum, value));
     }
