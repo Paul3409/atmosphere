@@ -1,4 +1,5 @@
 package de.paul3409.atmosphere;
+
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
@@ -24,6 +25,18 @@ class WeatherEngineTest {
         WeatherEngine second = new WeatherEngine(42L);
         for (int i = 0; i < 100; i++) {
             assertEquals(first.update(i * 200L), second.update(i * 200L));
+        }
+    }
+
+    @Test
+    void restoredEngineContinuesSameWeatherSequence() {
+        WeatherEngine uninterrupted = new WeatherEngine(77L);
+        WeatherState saved = null;
+        for (int i = 0; i < 80; i++) saved = uninterrupted.update(i * 200L);
+
+        WeatherEngine restored = new WeatherEngine(77L, saved, uninterrupted.updateCount());
+        for (int i = 80; i < 160; i++) {
+            assertEquals(uninterrupted.update(i * 200L), restored.update(i * 200L));
         }
     }
 
