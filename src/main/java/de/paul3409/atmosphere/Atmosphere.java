@@ -14,7 +14,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Atmosphere {
     public static final String MOD_ID = "atmosphere";
     public static final Logger LOGGER = LogUtils.getLogger();
-
     private WeatherEngine weatherEngine;
     private WeatherWorldData worldData;
     private long activeWorldSeed = Long.MIN_VALUE;
@@ -29,28 +28,22 @@ public final class Atmosphere {
     public void onServerTick(ServerTickEvent.Post event) {
         ServerLevel overworld = event.getServer().overworld();
         long seed = overworld.getSeed();
-
         if (weatherEngine == null || activeWorldSeed != seed) {
             worldData = WeatherWorldData.get(overworld);
             weatherEngine = new WeatherEngine(seed, worldData.state(), worldData.updateCount());
             activeWorldSeed = seed;
             LOGGER.info("Atmosphere simulation loaded for world; persisted updates={}", worldData.updateCount());
         }
-
         if (event.getServer().getTickCount() % 200 == 0) {
             WeatherState state = weatherEngine.update(overworld.getDayTime());
             worldData.setState(state, weatherEngine.updateCount());
             if (weatherEngine.shouldLogStatus()) {
                 LOGGER.info("Atmosphere: pressure={} hPa, cloudiness={}%, humidity={}%, wind={} km/h from {}, precipitation={}",
-                    Math.round(state.pressureHpa()),
-                    Math.round(state.cloudiness() * 100.0),
-                    Math.round(state.relativeHumidity() * 100.0),
-                    Math.round(state.windSpeedKmh()),
-                    state.windDirection(),
-                    state.precipitation());
+                    Math.round(state.pressureHpa()), Math.round(state.cloudiness() * 100.0),
+                    Math.round(state.relativeHumidity() * 100.0), Math.round(state.windSpeedKmh()),
+                    state.windDirection(), state.precipitation());
             }
         }
-
         if (event.getServer().getTickCount() % 4 == 0 && worldData != null) {
             spawnWeatherParticles(overworld, worldData.state());
         }
@@ -59,18 +52,22 @@ public final class Atmosphere {
     private static void spawnWeatherParticles(ServerLevel level, WeatherState weather) {
         if (weather.precipitation() == WeatherState.Precipitation.NONE
             || weather.precipitationIntensity() <= 0.02) return;
-
-        var particle = weather.precipitation() == WeatherState.Precipitation.SNOW
-            ? ParticleRegistry.SNOW.get() : ParticleRegistry.RAIN.get();
+        var particle = switch (weather.precipitation()) {
+            case RAIN -> ParticleRegistry.RAIN.get();
+            case SNOW -> ParticleRegistry.SNOW.get();
+            case GRAUPEL -> ParticleRegistry.GRAUPEL.get();
+            case HAIL -> ParticleRegistry.HAIL.get();
+            case NONE -> null;
+        };
+        if (particle == null) return;
         double intensity = WeatherParticleMath.intensity(weather.precipitationIntensity());
-        double windX = WeatherParticleMath.windDrift(
-            weather.windSpeedKmh(), weather.windDirection().x());
-        double windZ = WeatherParticleMath.windDrift(
-            weather.windSpeedKmh(), weather.windDirection().z());
+        double windX = WeatherParticleMath.windDrift(weather.windSpeedKmh(), weather.windDirection().x());
+        double windZ = WeatherParticleMath.windDrift(weather.windSpeedKmh(), weather.windDirection().z());
+        int count = WeatherParticleMath.particlesPerBurst(intensity);
+        if (weather.precipitation() == WeatherState.Precipitation.HAIL) count = Math.max(1, count / 2);
 
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || !level.canSeeSky(player.blockPosition())) continue;
-            int count = WeatherParticleMath.particlesPerBurst(intensity);
             for (int i = 0; i < count; i++) {
                 double x = player.getX() + level.random.nextDouble() * 24.0 - 12.0;
                 double z = player.getZ() + level.random.nextDouble() * 24.0 - 12.0;
