@@ -19,10 +19,12 @@ public final class WeatherNetwork {
                 () -> Atmosphere.applyWeatherControl(context.player(), payload.mode())));
         event.registrar("1").playToClient(WeatherSyncPayload.TYPE, WeatherSyncPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(
-                () -> ClientWeatherData.accept(payload.toState(), payload.controlMode())));
+                () -> ClientWeatherData.accept(payload.toState(), payload.controlMode(), payload.dailyMinimum(), payload.dailyMaximum(), payload.radarEcho())));
     }
 
-    public static void send(net.minecraft.server.level.ServerPlayer player, WeatherState state) {
-        PacketDistributor.sendToPlayer(player, WeatherSyncPayload.from(state, Atmosphere.controlMode()));
+    public static void send(net.minecraft.server.level.ServerPlayer player, WeatherState state,
+            double dailyMinimum, double dailyMaximum) {
+        PacketDistributor.sendToPlayer(player, WeatherSyncPayload.from(state, Atmosphere.controlMode(),
+            dailyMinimum, dailyMaximum, player.serverLevel().getSeed()));
     }
 }
