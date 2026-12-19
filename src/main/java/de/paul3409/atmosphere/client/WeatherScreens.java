@@ -103,9 +103,6 @@ public final class WeatherScreens {
             g.drawString(font, "Alle Temperaturwerte in H und R folgen dieser Einheit.", x, y + 13, MUTED, false);
             g.drawString(font, "Radar", x, y + 41, TEXT, false);
             g.drawString(font, "Beschriftungen und Messwertdetails lassen sich getrennt schalten.", x, y + 54, MUTED, false);
-            g.drawString(font, "Wettersteuerung", x, y + 82, TEXT, false);
-            g.drawString(font, "Klar, bewölkt, Regen, Schnee oder Sturm: Die Umstellung", x, y + 95, MUTED, false);
-            g.drawString(font, "erfolgt serverseitig und schrittweise. Natürlich = Simulation.", x, y + 108, MUTED, false);
             super.render(g, mx, my, partial);
         }
     }
